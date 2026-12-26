@@ -5,6 +5,7 @@ import { cartItems, carts, confirmations, dishes, restaurants, users } from '../
 import { normalizeAllergens } from '../domain/allergens.ts';
 import { stricterDiet, type Diet } from '../domain/diet.ts';
 import { travelMinutes } from '../domain/geo.ts';
+import { openState } from '../domain/hours.ts';
 import { findDish, restaurantCols, unavailable } from '../catalog/catalog.service.ts';
 import { AppError, Ctx } from '../common/context.ts';
 import { blockReason, isStale, rulesFor } from '../catalog/safety.ts';
@@ -28,7 +29,8 @@ export async function readCart(tx: Pick<Tx, 'select'>, cart: typeof carts.$infer
   return { lines, restaurant, rules, total, prep, travel, budget, over, problems };
 }
 export type CartState = Awaited<ReturnType<typeof readCart>>;
-export function cartView(cart: typeof carts.$inferSelect, s: CartState) {
+export function cartView(cart: typeof carts.$inferSelect, s: CartState, now: Date) {
+  const hours = s.restaurant && s.lines.length ? openState(s.restaurant, now) : null;
   return {
     restaurant: s.restaurant ? { restaurant_id: s.restaurant.id, name: s.restaurant.name } : null,
     items: s.lines.map((l) => ({
@@ -41,12 +43,13 @@ export function cartView(cart: typeof carts.$inferSelect, s: CartState) {
     over_budget: s.over, over_budget_by: s.over ? s.total - s.budget! : 0,
     diet: s.rules.diet, avoid_allergens: s.rules.avoid,
     problems: s.problems,
+    notes: hours && !hours.open ? [`${s.restaurant!.name} ${hours.reason}. The cart is kept, but it cannot be previewed or ordered while the restaurant is closed.`] : [],
   };
 }
 export type CartView = ReturnType<typeof cartView>;
-const reread = async (tx: Tx, user: User) => {
+const reread = async (tx: Tx, user: User, now: Date) => {
   const [cart] = await tx.select().from(carts).where(eq(carts.userId, user.id));
-  return cartView(cart!, await readCart(tx, cart!, user));
+  return cartView(cart!, await readCart(tx, cart!, user), now);
 };
 const tooMany = () => new AppError('QUANTITY_TOO_LARGE', `At most ${MAX_QUANTITY} of one dish per order.`, `Use a quantity of ${MAX_QUANTITY} or less.`);
 
@@ -93,7 +96,7 @@ export class CartService {
   }
 
   viewCart(userId: string): Promise<CartView> {
-    return this.withCart(userId, async (tx, cart, user) => cartView(cart, await readCart(tx, cart, user)));
+    return this.withCart(userId, async (tx, cart, user) => cartView(cart, await readCart(tx, cart, user), this.ctx.clock()));
   }
 
   async addToCart(userId: string, input: { dish_id: string; quantity: number; replace_cart?: boolean } & StatedLimits): Promise<CartView> {
@@ -105,8 +108,9 @@ export class CartService {
         const forOrder = blockReason(d, rulesFor(user)) ? '' : ' The user stated this limit for the current order, not in their profile. It lasts until the order is placed, or until the cart has been empty for 30 minutes.';
         throw new AppError('DISH_BLOCKED', `${d.name} (${d.id}) cannot be added: ${why}.${forOrder}`, 'This rule cannot be overridden. Tell the user why and offer a safe dish from search_restaurants.');
       }
-      const closed = unavailable(r, user, this.ctx.clock());
-      if (closed) throw closed;
+      // Outside opening hours a cart can be prepared; preview and place refuse it. A restaurant that is not taking orders at all is refused here.
+      const now = this.ctx.clock(), closed = unavailable(r, user, now);
+      if (closed && !(closed.code === 'RESTAURANT_CLOSED' && openState(r, now).opensLater)) throw closed;
       const current = await readCart(tx, cart, user);
       if (current.lines.length && cart.restaurantId !== r.id) {
         if (!input.replace_cart) {
@@ -120,7 +124,7 @@ export class CartService {
       await tx.insert(cartItems).values({ userId, dishId: d.id, quantity: input.quantity })
         .onConflictDoUpdate({ target: [cartItems.userId, cartItems.dishId], set: { quantity: sql`${cartItems.quantity} + ${input.quantity}` } });
       await this.touch(tx, userId, { restaurantId: r.id });
-      return reread(tx, user);
+      return reread(tx, user, now);
     });
   }
 
@@ -142,7 +146,7 @@ export class CartService {
         await tx.update(cartItems).set({ quantity }).where(where);
       } else await tx.delete(cartItems).where(where);
       await this.touch(tx, userId, quantity === 0 && lines.length === 1 ? { restaurantId: null } : {});
-      return reread(tx, user);
+      return reread(tx, user, this.ctx.clock());
     });
   }
 }

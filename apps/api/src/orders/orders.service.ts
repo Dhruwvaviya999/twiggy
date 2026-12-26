@@ -49,7 +49,7 @@ export class OrdersService {
       if (extra) warnings.push(`The total is above ₹${EXTRA_CONFIRMATION_ABOVE}. Ask the user twice: once for the order, once more for the exact amount. Then pass confirmed_total: ${s.total} to place_order.`);
       return {
         confirmation_id: id, expires_at: expiresAt.toISOString(), requires_extra_confirmation: extra,
-        ...cartView(cart, s), eta_minutes: s.prep + s.travel, delivery_address: `${user.addressLine}, ${user.city}`, warnings,
+        ...cartView(cart, s, now), eta_minutes: s.prep + s.travel, delivery_address: `${user.addressLine}, ${user.city}`, warnings,
       };
     });
   }

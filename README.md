@@ -104,7 +104,7 @@ The slow replies are most likely waits for the free tier's limit of requests per
 
 ## Good to know
 
-- Opening hours follow the dataset, in India time. Most restaurants open 10:00 to 23:00 and some 18:00 to 02:00, so **between 02:00 and 10:00 IST nothing can be ordered**, and the tools say so.
+- Opening hours follow the dataset, in India time. Most restaurants open 10:00 to 23:00 and some 18:00 to 02:00, so **between 02:00 and 10:00 IST nothing can be ordered**, and the tools say so. A dish can still be added to the cart outside those hours, with a note; `preview_order` and `place_order` refuse it until the restaurant opens. A restaurant with `is_open: false` is refused at once.
 - Orders move from placed to delivered by a simulator. Status is computed from stored timestamps, so a restart does not freeze an order.
 - Genie runs on Gemini's free tier, which allows 500 calls per day for each of its two main models. A full order takes about 7 calls. If the limit is reached, Genie says so, and the MCP server and REST API keep working because they use no model.
 - Voice uses the browser's own speech service, so the microphone button appears only where the browser supports it, such as Chrome. The browser may send the audio to its maker.

@@ -186,12 +186,20 @@ describe('allergens and diet', () => {
 });
 
 describe('closed restaurants', () => {
-  it('blocks is_open: false, wrong hours and wrong city at add', async () => {
+  it('refuses is_open: false and a wrong city at add, but lets a cart wait for opening time', async () => {
     const { call } = await login();
     const closed = await w.db.select().from(dishes).where(eq(dishes.restaurantId, 'R013')).limit(1);
     expect((await call('add_to_cart', { dish_id: closed[0]!.id })).text).toMatch(/^RESTAURANT_CLOSED/);
     w.setTime(new Date('2026-12-26T18:30:00Z')); // 00:00 IST
-    expect((await call('add_to_cart', { dish_id: DOSA })).text).toMatch(/^RESTAURANT_CLOSED.*00:00 IST/);
+    const late = await call('add_to_cart', { dish_id: DOSA }); // only the hour is wrong, so a cart may wait
+    expect(late.data).toMatchObject({ total: 343, notes: [expect.stringMatching(/closed right now \(00:00 IST\).*10:00-23:00.*cannot be previewed or ordered/)] });
+    expect((await call('preview_order')).text).toMatch(/^RESTAURANT_CLOSED.*00:00 IST/);
+    w.setTime(LUNCH);
+    expect((await call('view_cart')).data.notes).toEqual([]);
+    expect((await call('preview_order')).ok).toBe(true);
+    await call('remove_from_cart', { dish_id: DOSA });
+    w.setTime(new Date('2026-12-26T18:30:00Z'));
+    expect((await call('add_to_cart', { dish_id: closed[0]!.id })).text).toMatch(/^RESTAURANT_CLOSED/); // is_open: false, at any hour
     w.setTime(LUNCH);
     const pune = await login({ city: 'Pune' });
     expect((await pune.call('add_to_cart', { dish_id: DOSA })).text).toMatch(/^OUT_OF_AREA/);

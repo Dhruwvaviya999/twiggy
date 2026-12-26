@@ -3,7 +3,7 @@ export type Options = { diets: string[]; allergens: string[]; cities: Record<str
 export type CartItem = { dish_id: string; name: string; quantity: number; unit_price: number; line_total: number; veg_type: string; spice_level: number };
 export type Cart = {
   restaurant: { restaurant_id: string; name: string } | null; items: CartItem[]; total: number; eta_minutes: number | null;
-  budget: number | null; budget_source: 'stated' | 'profile' | null; over_budget: boolean; over_budget_by: number; problems: string[];
+  budget: number | null; budget_source: 'stated' | 'profile' | null; over_budget: boolean; over_budget_by: number; problems: string[]; notes: string[];
 };
 export type Preview = Cart & { confirmation_id: string; delivery_address: string; warnings: string[]; requires_extra_confirmation: boolean };
 export type Order = {

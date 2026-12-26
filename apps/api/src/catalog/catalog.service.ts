@@ -45,7 +45,7 @@ const matches = (token: string, hay: string[]) => hay.some((h) => (/^\d+$/.test(
 export function unavailable(r: Restaurant, user: Pick<User, 'city'>, now: Date): AppError | null {
   if (r.city !== user.city) return new AppError('OUT_OF_AREA', `${r.name} is in ${r.city} and does not deliver to ${user.city}.`, 'Use search_restaurants to find one in the user\'s city.');
   const s = openState(r, now);
-  if (!s.open) return new AppError('RESTAURANT_CLOSED', `${r.name} ${s.reason}.`, 'Use search_restaurants, which lists only restaurants that are open now.');
+  if (!s.open) return new AppError('RESTAURANT_CLOSED', `${r.name} ${s.reason}.`, `${s.opensLater ? 'Tell the user when it opens; a cart from there is kept until then. Or use' : 'Use'} search_restaurants, which lists only restaurants that are open now.`);
   return null;
 }
 export async function findDish(tx: Pick<Ctx['db'], 'select'>, dishId: string) {

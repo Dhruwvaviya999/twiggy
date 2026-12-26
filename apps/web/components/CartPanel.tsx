@@ -24,9 +24,10 @@ export function CartPanel({ cart, orders, busy, onCart, onError }: { cart: Cart 
             </li>
           ))}</ul>
           <p className="total"><span>Total</span><strong>{rupees(cart.total)}</strong></p>
-          <p className="hint">Arrives in about {cart.eta_minutes} min. No extra fees.</p>
+          {cart.notes.length === 0 && <p className="hint">Arrives in about {cart.eta_minutes} min. No extra fees.</p>}
           {cart.over_budget && <p className="warn">{rupees(cart.over_budget_by)} over {cart.budget_source === 'stated' ? 'the limit you gave' : 'your usual budget'} of {rupees(cart.budget!)}.</p>}
           {cart.problems.map((p) => <p key={p} className="error">{p}</p>)}
+          {cart.notes.map((n) => <p key={n} className="hint">{n}</p>)}
         </>}
       </section>
       {orders.length > 0 && <section className="card">

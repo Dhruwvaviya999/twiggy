@@ -36,6 +36,7 @@ const Cart = z.object({
   total: z.number(), currency: z.literal('INR'), eta_minutes: z.number().nullable(),
   budget: z.number().nullable(), budget_source: z.enum(['stated', 'profile']).nullable(), over_budget: z.boolean(), over_budget_by: z.number(),
   diet: z.string(), avoid_allergens: z.array(z.string()), problems: z.array(z.string()),
+  notes: z.array(z.string()).describe('Things to tell the user, such as a restaurant that is closed right now'),
 });
 const Preview = Cart.extend({
   confirmation_id: z.string(), expires_at: z.string(), requires_extra_confirmation: z.boolean(), eta_minutes: z.number(),
@@ -114,7 +115,7 @@ export function buildMcpServer({ catalog, cart, orders }: McpServices, user: Use
 
   server.registerTool('add_to_cart', {
     title: 'Add a dish to the cart',
-    description: 'Adds `quantity` more of a dish, on top of what is already in the cart. To change a quantity ("make it two"), use update_cart_item instead. A cart holds one restaurant at a time. Pass budget, avoid_allergens or diet if the user stated them for this order.',
+    description: 'Adds `quantity` more of a dish, on top of what is already in the cart. To change a quantity ("make it two"), use update_cart_item instead. A cart holds one restaurant at a time. Outside opening hours the dish is added but cannot be ordered yet: read `notes` and tell the user. Pass budget, avoid_allergens or diet if the user stated them for this order.',
     inputSchema: z.strictObject({
       dish_id: dishId, quantity: z.number().int().min(1).max(MAX_QUANTITY).default(1),
       replace_cart: z.boolean().optional().describe('Empty a cart from another restaurant first. Only after the user agreed.'), ...limits,
