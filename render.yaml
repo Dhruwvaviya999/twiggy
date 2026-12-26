@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: "24" }
+      - { key: DATABASE_URL, sync: false }
+      - { key: LLM_PROVIDER, value: google }
+      - { key: GOOGLE_GENERATIVE_AI_API_KEY, sync: false }
+      - { key: GROQ_API_KEY, sync: false }
