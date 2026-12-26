@@ -58,7 +58,7 @@ The same code runs in two ways. `main.ts` listens on a port, for local use or an
 
 ## Auth
 
-A token is 32 random bytes, and only its hash is stored. The web app holds one in an HttpOnly, SameSite=Lax cookie. MCP clients send one as a bearer header, and `/mcp` ignores cookies, so another website cannot use a visitor's session there. The user is always looked up from the token. No tool or route accepts a user id, and unknown arguments are rejected rather than ignored, so a misspelt `allergies` is an error and not a user without allergies. A token made for an assistant cannot edit the profile or create more tokens.
+A token is 32 random bytes, and only its hash is stored. The web app holds one in an HttpOnly, SameSite=Lax cookie. MCP clients send one as a bearer header, and `/mcp` ignores cookies, so another website cannot use a visitor's session there. The user is always looked up from the token. No tool or route accepts a user id, and unknown arguments are rejected rather than ignored, so a misspelt `allergies` is an error and not a user without allergies. Only a web login can edit the profile or create tokens. The tokens given to assistants, including the ones from `/api/eval/token`, cannot.
 
 ## Confirmation flow
 
@@ -99,15 +99,15 @@ Search keeps a city's catalogue in memory for 60 seconds. Menu, add, preview and
 | Limits the model forgets to pass | Genie's runtime reads budget, allergens and diet from the user's own words and adds them to tool calls. They can tighten the profile, never loosen it |
 | A limit mentioned after the preview | Any new allergy, diet or budget drops the preview, so the order needs a new one that is checked against it |
 | Model raises the budget by itself | The gate rejects it unless the user wrote that number, or accepted the total shown to them. A yes to ₹544 does not cover ₹600 |
-| Ordering without a yes | `genie/gate.ts`: the preview must be from an earlier turn, and the latest message must be an explicit yes to a reply that showed the total. A yes to "want dessert too?" does not count. The yes parser is an allow-list, so "yes but make it two" does not pass |
-| A misheard word placing an order | With a preview open, speech only fills the message box, and the user presses Send. What is sent goes through the same yes check as typing |
+| Ordering without a yes | `genie/gate.ts`: the preview must be from an earlier turn, and the latest message must be an explicit yes to a reply that showed the total and whose last question was about placing the order. A yes to "₹343. Want dessert too?" does not count. The yes parser is an allow-list, so "yes but make it two" does not pass |
+| A misheard word placing an order | With a preview open, speech only fills the message box, and the user presses Send. That still holds after a message fails to send. What is sent goes through the same yes check as typing |
 | Injection in restaurant data | Descriptions never leave the database. Names must match a short, strict pattern at seed time |
 | Closed restaurant | Checked at add, preview and place, in Asia/Kolkata time, with an injectable clock |
 | Frozen orders after a restart | Status is computed from stored timestamps, so nothing needs to be running |
 
 ## Limits, stated honestly
 
-- **Over MCP we cannot prove that the assistant asked its user.** The server sees tool calls, not the conversation. An outside assistant could call `preview_order` and then `place_order` straight away. The confirmation id guarantees that what is ordered is exactly what was previewed, once, and safe. It does not prove consent. The tool descriptions say this and tell assistants to ask. Only Genie enforces the yes, because there we run the loop.
+- **Over MCP we cannot prove that the assistant asked its user.** The server sees tool calls, not the conversation. An outside assistant could call `preview_order` and then `place_order` straight away. The confirmation id guarantees that what is ordered is exactly what was previewed, once, and safe. It does not prove consent. The tool descriptions say this and tell assistants to ask. Only Genie enforces the yes, because there we run the loop. For the same reason an outside assistant can raise a budget it stated earlier; the tool error tells it to ask the user first.
 - **Allergen safety is only as good as the restaurant's labels.** We block when unsure, but a wrong label that contradicts nothing would get through. Cross-contamination is not in the data.
 - **Text parsing helps but is not complete.** An allergy described in unusual words during chat may be missed by the code and depend on the model. Allergies saved in the profile never do. When a phrase is unclear, the code leans towards avoiding too much.
 - **An allergy stated for one order cannot be taken back over MCP.** It lasts until the order is placed or the cart has been empty for 30 minutes. That is deliberate: otherwise an assistant could drop it on its own.

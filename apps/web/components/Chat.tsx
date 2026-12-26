@@ -25,8 +25,8 @@ export function Chat({ entries, pending, suggestions, busy, onSend, onReset }: {
   });
   const wasBusy = useRef(false);
   useEffect(() => {
-    const last = entries.at(-1);
-    if (wasBusy.current && !busy && aloud && last?.role === 'assistant') speak([...last.parts.map((p) => (p.type === 'text' ? p.text : '')), last.error ?? ''].join(' '));
+    const last = entries.findLast((e) => e.role === 'assistant'); // an order update may have arrived after it
+    if (wasBusy.current && !busy && aloud && last) speak([...last.parts.map((p) => (p.type === 'text' ? p.text : '')), last.error ?? ''].join(' '));
     wasBusy.current = busy;
   }, [busy, entries, aloud]);
   useEffect(() => stopSpeaking, []);

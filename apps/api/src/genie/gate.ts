@@ -26,8 +26,8 @@ export function beginTurn(g: Gate, input: UserInput, lastAssistantText: string):
   g.turn++;
   const p = g.pending;
   const consent: Consent = input.confirmId ? (p?.id === input.confirmId ? 'yes' : 'other') : classifyConsent(input.text, p?.total);
-  // A typed yes answers Genie's last message, so that message must have shown the total. The button shows it itself.
-  const orderYes = !!p && consent === 'yes' && (!!input.confirmId || amountsIn(lastAssistantText).includes(p.total));
+  // A typed yes answers Genie's last message, so that message must have shown the total and asked about this order. The button does both.
+  const orderYes = !!p && consent === 'yes' && (!!input.confirmId || (amountsIn(lastAssistantText).includes(p.total) && asksToOrder(lastAssistantText)));
   if (p) {
     if (orderYes) p.yeses++;
     else if (consent === 'no') g.pending = null;
@@ -42,6 +42,16 @@ export function beginTurn(g: Gate, input: UserInput, lastAssistantText: string):
   // The preview was checked against the old limits. A new one is needed, and it will carry the new limits.
   if (before !== JSON.stringify([g.budget, g.avoid, g.diet])) g.pending = null;
   return { text: input.text, lastAssistantText, consent, orderYes };
+}
+
+const lastQuestion = (text: string) => text.match(/[^.!?।\n]*\?/g)?.at(-1) ?? '';
+/** Whether the last question, if there is one, is about placing this order. "₹343. Want dessert too?" is not. */
+function asksToOrder(text: string): boolean {
+  const q = lastQuestion(text).toLowerCase();
+  if (!q) return true; // "Reply yes to confirm."
+  return /\b(confirm|proceed|go ahead|book|manga|mangwa|order(?! (a|an|some|any)\b)|place (it|this|that|the|your|my|an) ?)|ऑर्डर|कन्फर्म|कंफर्म|पुष्टि|मंगा|मंगवा/.test(q)
+    || /(\b(ok|okay|good|right|correct|fine|acceptable|sure|theek|thik|sahi)|ठीक|सही)( hai| hain| है| with you| for you| to you)?\s*\?$/.test(q)
+    ? !/\b(too|also|else|another|add|instead|change|swap|desserts?|drinks?|sides?|bhi|aur|anything|something)\b|(?<!once )\bmore\b|(^|\s)(और|भी)(?=\s)|जोड़/.test(q) : false;
 }
 
 type Args = Record<string, unknown>;
@@ -62,7 +72,6 @@ function agreedBudget(g: Gate, t: Turn): number {
 
 /** The user asks to cancel, as opposed to "don't cancel" or "what is the cancellation policy". */
 const asksToCancel = (text: string) => /\b(cancel|radd|band kar|mat bhej)|रद्द|कैंसल/i.test(text) && !/\bcancellation|\b(if|policy|fees?|charges?)\b|\b(don'?t|do not|not|never|mat|nahi|nahin)\s+(\w+\s+){0,2}cancel|\bcancel\s+(mat|nahi|nahin|na)\b/i.test(text.replace(/’/g, "'"));
-const lastQuestion = (text: string) => text.match(/[^.!?\n]*\?/g)?.at(-1) ?? '';
 
 /** Runs before every tool call. Rejections go back to the model as a tool error it can act on. */
 export function beforeTool(g: Gate, t: Turn, name: string, args: Args): Decision {
@@ -70,7 +79,7 @@ export function beforeTool(g: Gate, t: Turn, name: string, args: Args): Decision
     const p = g.pending;
     if (!p) return { reject: 'NO_PREVIEW: There is no current preview. Call preview_order, show it and ask the user to confirm. Do not call place_order in this turn.' };
     if (p.turn >= g.turn) return { reject: 'NEEDS_USER_YES: The user has not answered this preview yet. Stop calling tools, show the preview and ask them to confirm.' };
-    if (t.consent === 'yes' && !t.orderYes) return { reject: `TOTAL_NOT_SHOWN: The user said yes, but your last message did not show the total. Show the restaurant, items and total of ₹${p.total}, and ask them to confirm the order. Do not call place_order again in this turn.` };
+    if (t.consent === 'yes' && !t.orderYes) return { reject: `TOTAL_NOT_SHOWN: The user said yes, but your last message did not show the total, or its last question was about something else. Show the restaurant, items and total of ₹${p.total}, and ask them to confirm the order. Do not call place_order again in this turn.` };
     if (!t.orderYes) return { reject: 'NEEDS_USER_YES: The latest user message is not a clear yes to the preview. Handle what they said, or ask them to reply yes.' };
     if (p.requiresExtra && p.yeses < 2) return { reject: `SECOND_CONFIRMATION: The total is ₹${p.total}, above ₹2,000. The first yes is recorded. Tell the user the exact amount again and ask them to confirm once more. Do not call place_order again in this turn.` };
     return { args: { confirmation_id: p.id, ...(p.requiresExtra ? { confirmed_total: p.total } : {}) } };

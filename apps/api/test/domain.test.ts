@@ -140,6 +140,29 @@ describe('Hindi, as speech recognition writes it', () => {
   it.each([['मुझे दूध से एलर्जी है', 'dairy'], ['मूंगफली नहीं चाहिए', 'peanut'], ['बिना अंडे के', 'egg']])('allergens in %j are %j', (t, want) => expect(statedAllergens(t).join()).toBe(want));
 });
 
+describe('phrases a second independent review found misread', () => {
+  it.each<[string, string]>([
+    ['मूँगफली से एलर्जी है', 'peanut'], ['पीनट से एलर्जी है', 'peanut'], ['मुझे नट्स से एलर्जी है', 'peanut,tree_nut'], ['गेहूँ से एलर्जी', 'gluten'], ['अखरोट से एलर्जी है', 'tree_nut'], ['डेयरी से एलर्जी है', 'dairy'],
+    ['झींगे से एलर्जी है', 'shellfish'], ['ग्लूटेन फ्री', 'gluten'], ['peanut nahi hona chahiye', 'peanut'], ['peanuts nahi', 'peanut'], ['peanut nahi, dosa chahiye', 'peanut'], ['I have a sesame allergy', 'sesame'],
+    ['nothing with nuts', 'peanut,tree_nut'], ['leave out peanuts', 'peanut'], ['nahi, egg fried rice', ''], ['is this vegan?', ''], ['do you have vegan food', ''], ['nothing with more than 300', ''], ['onion free', ''],
+    ['main vegan hoon', 'dairy,egg'], ["I'm not vegan", ''],
+  ])('allergens in %j are %j', (t, want) => expect(statedAllergens(t).join()).toBe(want));
+  it.each<[string, number | null]>([
+    ['under two hundred fifty', 250], ['under two hundred and fifty rupees', 250], ['under one thousand five hundred', 1500], ['under three hundred, one dosa', 300], ['under two hundred and one dosa', 200],
+    ['teen sau pachas ke andar', 350], ['dhai sau ke andar', 250], ['do sau ke andar do dosa', 200], ['under two hundred seventy five', 275],
+    ['deliver by 10:50 tak', null], ['room 302 only', null], ['flat 900 tak', null], ['arrive within 90', null], ['deliver it within 90', null], ['order 300 ke andar', 300], ['budget:400', 400], ['within 150', 150],
+    ['सात सौ के अंदर', 700], ['दो सौ पचास के अंदर', 250], ['छह सौ तक', 600], ['आठ सौ से कम', 800], ['नौ सौ के अंदर', 900], ['ढाई सौ के अंदर', 250], ['डेढ़ सौ तक', 150], ['एक हज़ार के अंदर', 1000], ['एक ह\u095bार के अंदर', 1000],
+    ['300 से ऊपर नहीं', 300], ['300 से अधिक नहीं', 300], ['300 से \u095b्यादा नहीं', 300], ['दो डोसा दो', null], ['do dosa do', null],
+  ])('budget in %j is %j', (t, want) => expect(statedBudget(t)).toBe(want));
+  it.each<[string, string | null]>([
+    ['main vegetarian nahi hoon, butter chicken chahiye', null], ['main veg nahi hoon', null], ['मैं शाकाहारी नहीं हूँ', null], ['vegetarian nahi, chicken chahiye', null], ["I'm not really vegetarian", null],
+    ['is this vegetarian?', null], ['do you have vegan food', null], ['my friend is vegetarian, chicken for me', null], ['jain nahi hun', null], ['my mother is jain but I want chicken', null], ["I don't want vegetarian food", null],
+    // These must keep the diet
+    ['is this vegetarian? I am vegetarian', 'veg'], ['not spicy, vegetarian please', 'veg'], ['not spicy vegetarian food', 'veg'], ['order for my wife, she is vegetarian', 'veg'], ['my friend is vegetarian and I am vegetarian too, no chicken', 'veg'],
+    ['my friend wants dosa, I am vegetarian, no chicken', 'veg'], ['sirf veg, egg nahi', 'veg'], ['sirf veg egg nahi', 'veg'], ['मैं शाकाहारी हूँ', 'veg'], ['main vegetarian hoon, nonveg nahi khata', 'veg'], ['main jain hoon', 'jain'], ['show me vegetarian options', 'veg'],
+  ])('diet in %j is %j', (t, want) => expect(statedDiet(t)).toBe(want));
+});
+
 describe('cities', () => {
   it('does not find object internals', () => expect(parseCity('__proto__') ?? parseCity('constructor')).toBeUndefined());
 });

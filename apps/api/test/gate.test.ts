@@ -4,12 +4,15 @@ import { replyLanguage } from '../src/genie/prompt.ts';
 import { afterTool, beforeTool, beginTurn, newGate } from '../src/genie/gate.ts';
 
 describe('consent', () => {
-  it.each(['yes', 'Yes!', 'yes please', 'ok', 'Okay, go ahead', 'sure, place the order', 'confirm', 'yes confirm it', 'haan', 'haan ji', 'haan kar do', 'theek hai', 'ha bhai order kar do', 'go ahead', '👍', '👍🏽', 'yes, 686', 'yes ₹686 is fine', 'हाँ', 'done', 'yes 686 is the total amount', 'I confirm the amount of ₹686', 'haan bhej do', 'हाँ ऑर्डर कर दो', 'do it', 'yes please do', 'yes that is fine', 'all good, go ahead'])(
+  it.each(['yes', 'Yes!', 'yes please', 'ok', 'Okay, go ahead', 'sure, place the order', 'confirm', 'yes confirm it', 'haan', 'haan ji', 'haan kar do', 'theek hai', 'ha bhai order kar do', 'go ahead', '👍', '👍🏽', 'yes, 686', 'yes ₹686 is fine', 'हाँ', 'done', 'yes 686 is the total amount', 'I confirm the amount of ₹686', 'haan bhej do', 'हाँ ऑर्डर कर दो', 'do it', 'yes please do', 'yes that is fine', 'all good, go ahead', 'yes thanks', 'ok go ahead, thanks', 'yes that is right', 'haan haan',
+    'ऑर्डर कर दो', 'कर दो', 'हाँ।', 'ठीक है।'])(
     '%j is a yes', (t) => expect(classifyConsent(t, 686)).toBe('yes'));
-  it.each(['no', 'nahi', 'nahi yaar', 'mat karo', 'cancel it', "don't place it", 'yes, do not order', 'wait', 'haan nahi', 'ruko', 'not yet'])(
+  it.each(['no', 'nahi', 'nahi yaar', 'mat karo', 'cancel it', "don't place it", 'yes, do not order', 'wait', 'haan nahi', 'ruko', 'not yet', 'नही'])(
     '%j is a no', (t) => expect(classifyConsent(t, 686)).toBe('no'));
   it.each(['yes but make it two', 'yes, and add a lassi', 'yes?', 'is it spicy?', 'ok what about dessert', 'make it two', 'yes 999', 'yes if it arrives by 8', 'two', '', 'please', 'the order', 'haan lekin do kar do plates', 'yes remove the dosa',
     'haan do kar do', 'हाँ दो कर दो', 'do kar do', 'haan do', 'do order kar do', 'ab do kar do bhai', 'is that amount correct', 'is my order confirmed', 'is it ok', 'do i confirm now',
+    // An independent review: questions without a question mark, laughter, and a polite "never mind"
+    'ok is it 686', 'okay is that the total 686', 'yeah right', '686 right', 'ha ha good', 'haha ok', 'ok thanks', 'sure, thanks', 'k thanks bhai',
     'please confirm the amount', 'confirm the total amount for me please', 'i am done', 'done for now', 'ok that is all for now thanks'])(
     '%j is neither', (t) => expect(classifyConsent(t, 686)).toBe('other'));
 });
@@ -53,6 +56,17 @@ describe('order gate', () => {
     const h = newGate(); say(h, 'x'); afterTool(h, 'preview_order', true, preview(3410)); say(h, 'yes');
     expect(place(h, say(h, 'yes', '[This reply was cut off by an error.]'))).toHaveProperty('reject');
   });
+  it.each(['Your total is ₹686. Would you like to hear about desserts too?', 'Total ₹686. Would you like to order a lassi?', '₹686 total. Shall I add a drink?', 'कुल ₹686। क्या मीठा भी चाहिए?', 'Reply yes to confirm ₹686. Or do you want something else?'])(
+    'a yes after %j does not order, although the total is there', (last) => {
+      const g = newGate(); say(g, 'dosa'); afterTool(g, 'preview_order', true, preview());
+      expect(place(g, say(g, 'yes', last))).toMatchObject({ reject: expect.stringMatching(/^TOTAL_NOT_SHOWN/) });
+    });
+  it.each(['Total: ₹686. Would you like to confirm this order?', 'Total ₹686. Shall I go ahead and place this order for you?', '₹686. Confirm karein?', 'Kya main ₹686 ka order place kar doon?', 'It is ₹686. Is that amount acceptable to you?',
+    'कुल ₹686। क्या मैं अभी ऑर्डर कर दूँ?', 'Total: ₹686. Reply yes to confirm.', 'Total ₹686. Could you please confirm once more?', '₹686 total. Theek hai?', 'Is ₹686 ok?'])(
+    'a yes after %j does', (last) => {
+      const g = newGate(); say(g, 'dosa'); afterTool(g, 'preview_order', true, preview());
+      expect(place(g, say(g, 'yes', last))).toHaveProperty('args');
+    });
   it.each(['I am allergic to peanuts by the way', 'I am vegetarian', 'keep it under 300'])('"%s" after the preview needs a new preview', (text) => {
     const g = newGate(); say(g, 'bhel puri'); afterTool(g, 'preview_order', true, preview()); say(g, text);
     expect(place(g, say(g, 'yes', 'Noted! ₹686 in total. Shall I place it?'))).toMatchObject({ reject: expect.stringMatching(/^NO_PREVIEW/) });
@@ -101,7 +115,7 @@ describe('limits from the user\'s words', () => {
     const h = newGate(); say(h, 'dosa under 300'); afterTool(h, 'preview_order', false, 'OVER_STATED_BUDGET: The total is ₹686, which is ₹386 over the ₹300 limit the user gave for this order.');
     expect(beforeTool(h, say(h, 'yes', 'Each is ₹343, so two are Rs 686. Is that ok?'), 'preview_order', { budget: 700 })).toMatchObject({ args: { budget: 686 } });
   });
-  it.each([['no, 686 is too much', 686], ['544 zyada hai', 544], ['deliver to flat 900', 900]])('"%s" does not raise the budget', (text, budget) => {
+  it.each([['no, 686 is too much', 686], ['544 zyada hai', 544], ['deliver to flat 900', 900], ['why is 343 ok', 343], ['is 343 ok', 343]])('"%s" does not raise the budget', (text, budget) => {
     const g = newGate(); say(g, 'dosa under 300');
     expect(beforeTool(g, say(g, text, `The total is ₹${budget}. Is that ok?`), 'preview_order', { budget })).toHaveProperty('reject');
   });

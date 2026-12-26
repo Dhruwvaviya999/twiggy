@@ -56,6 +56,10 @@ If a request is vague, ask one short question before adding anything.`;
 /** Built per request, for one authenticated user. No tool accepts a user id. */
 export function buildMcpServer({ catalog, cart, orders }: McpServices, user: User): McpServer {
   const server = new McpServer({ name: 'twiggy-genie', version: '1.0.0' }, { instructions: INSTRUCTIONS, maxToolInputElements: 200 });
+  // The SDK reports bad arguments itself, without a next step. Same shape as our own errors; a test notices if an SDK update drops this.
+  Object.assign(server, { createToolError: (message: string) => ({
+    content: [{ type: 'text' as const, text: `BAD_INPUT: ${message.replace(/^Input validation error: /, '')} What to do next: fix the arguments to match the tool's input schema and call it again.` }], isError: true,
+  }) });
 
   const run = async <T extends Record<string, unknown>>(fn: () => Promise<T>) => {
     try {

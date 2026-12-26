@@ -61,6 +61,7 @@ function App({ user, onUser }: { user: User; onUser: (u: User | null) => void })
   });
 
   const send = async (text: string, confirmId?: string) => {
+    const before = pending;
     setBusy(true); setNotice(''); setPending(null);
     setEntries((x) => [...x, { role: 'user', text }, { role: 'assistant', parts: [] }]);
     try {
@@ -71,7 +72,12 @@ function App({ user, onUser }: { user: User; onUser: (u: User | null) => void })
         if (e.type === 'error') patch((ps) => ps, e.message);
         if (e.type === 'state') setPending(e.pending);
       });
-    } catch (e) { patch((ps) => ps, (e as Error).message); } finally { setBusy(false); }
+    } catch (e) {
+      patch((ps) => ps, (e as Error).message);
+      // The preview may still be open on the server. Keep it on screen, so that speech still waits for Send, then ask the server.
+      setPending(before);
+      api<{ pending: Pending }>('/genie/chat').then((c) => setPending(c.pending), () => {});
+    } finally { setBusy(false); }
   };
 
   return (

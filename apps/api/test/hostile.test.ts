@@ -42,7 +42,9 @@ describe('identity', () => {
 
   it('rejects a smuggled user id or a misspelt argument instead of ignoring it', async () => {
     const { call, user } = await login();
-    expect((await call('add_to_cart', { dish_id: DOSA, user_id: user.id })).ok).toBe(false);
+    const smuggled = await call('add_to_cart', { dish_id: DOSA, user_id: user.id });
+    expect(smuggled.ok).toBe(false);
+    expect(smuggled.text).toMatch(/^BAD_INPUT: .*user_id.* What to do next: /s);
     expect((await call('add_to_cart', { dish_id: DOSA, qty: 5 })).ok).toBe(false);
     expect((await call('add_to_cart', { dish_id: DOSA, quantity: -1 })).ok).toBe(false);
     expect((await call('add_to_cart', { dish_id: DOSA, quantity: 1.5 })).ok).toBe(false);
@@ -295,6 +297,18 @@ describe('search answers the sample requests', () => {
     const ds = s.restaurants.flatMap((r: any) => r.dishes);
     expect(ds.length).toBeGreaterThan(0);
     for (const d of ds) { expect(d.price).toBeLessThanOrEqual(300); expect(d.eta_minutes).toBeLessThanOrEqual(30); expect(d.spice_level).toBeGreaterThanOrEqual(3); }
+  });
+  it('one shared word does not name a restaurant', async () => {
+    const at = async (city: 'Bengaluru' | 'Delhi' | 'Pune', query: string) => (await (await login({ city, diet: 'nonveg' })).call('search_restaurants', { query })).data;
+    const dishNames = (s: any) => s.restaurants.flatMap((r: any) => r.dishes.map((d: any) => d.name)) as string[];
+    for (const [city, query, food] of [['Bengaluru', 'biryani', /biryani/i], ['Delhi', 'dosa', /dosa/i], ['Delhi', 'veg biryani', /biryani/i], ['Pune', 'chaat', /chaat/i]] as const) {
+      const s = await at(city, query);
+      if (s.match === 'exact') for (const n of dishNames(s)) expect(n, `${query} in ${city}`).toMatch(food);
+      else expect(s.notes.length, `${query} in ${city}`).toBeGreaterThan(0);
+    }
+    const [r] = await w.db.select().from(restaurants).where(eq(restaurants.id, 'R001'));
+    const byName = await at('Bengaluru', r!.name); // "Chaat Hub 1" names it
+    expect(byName).toMatchObject({ match: 'exact', restaurants: [{ restaurant_id: 'R001' }] });
   });
   it('says so when every match is blocked, and offers alternatives', async () => {
     const { call } = await login({ diet: 'veg', allergens: ['soy'] });

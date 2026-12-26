@@ -3,26 +3,29 @@ export const TRACKED = ['peanut', 'tree_nut', 'dairy', 'gluten', 'soy', 'egg', '
 type Tracked = (typeof TRACKED)[number];
 
 const SYNONYMS: Record<Tracked | 'fish', string[]> = {
-  peanut: ['peanut', 'groundnut', 'ground nut', 'moongphali', 'moongfali', 'mungphali', 'mungfali', 'monkey nut', 'peanut butter', 'peanut oil', 'मूंगफली'],
-  tree_nut: ['tree nut', 'treenut', 'cashew', 'cashew nut', 'kaju', 'काजू', 'बादाम', 'almond', 'badam', 'pistachio', 'pista', 'walnut', 'akhrot', 'hazelnut', 'pecan', 'macadamia', 'brazil nut', 'dry fruit'],
-  dairy: ['dairy', 'milk', 'lactose', 'cheese', 'butter', 'ghee', 'curd', 'yogurt', 'yoghurt', 'cream', 'paneer', 'casein', 'whey', 'doodh', 'milk product', 'dahi', 'buttermilk', 'chaas', 'chaach', 'lassi', 'malai', 'makhan', 'khoya', 'mawa', 'दूध', 'दही', 'पनीर', 'घी'],
-  gluten: ['gluten', 'wheat', 'maida', 'barley', 'rye', 'semolina', 'atta', 'celiac', 'coeliac', 'bread', 'roti', 'suji', 'rava', 'गेहूं', 'मैदा'],
-  soy: ['soy', 'soya', 'soybean', 'soyabean', 'soy sauce', 'tofu', 'सोया'],
-  egg: ['egg', 'anda', 'ande', 'egg white', 'egg yolk', 'mayo', 'mayonnaise', 'अंडा', 'अंडे'],
-  shellfish: ['shellfish', 'shell fish', 'prawn', 'shrimp', 'crab', 'lobster', 'crustacean', 'mollusc', 'mollusk', 'jhinga', 'oyster', 'squid', 'clam', 'mussel', 'झींगा'],
+  peanut: ['peanut', 'groundnut', 'ground nut', 'moongphali', 'moongfali', 'mungphali', 'mungfali', 'monkey nut', 'peanut butter', 'peanut oil', 'मूंगफली', 'मुंगफली', 'पीनट'],
+  tree_nut: ['tree nut', 'treenut', 'cashew', 'cashew nut', 'kaju', 'काजू', 'बादाम', 'अखरोट', 'पिस्ता', 'almond', 'badam', 'pistachio', 'pista', 'walnut', 'akhrot', 'hazelnut', 'pecan', 'macadamia', 'brazil nut', 'dry fruit'],
+  dairy: ['dairy', 'milk', 'lactose', 'cheese', 'butter', 'ghee', 'curd', 'yogurt', 'yoghurt', 'cream', 'paneer', 'casein', 'whey', 'doodh', 'milk product', 'dahi', 'buttermilk', 'chaas', 'chaach', 'lassi', 'malai', 'makhan', 'khoya', 'mawa', 'दूध', 'दही', 'पनीर', 'घी', 'डेयरी', 'मिल्क', 'चीज', 'मक्खन', 'मलाई', 'लैक्टोज'],
+  gluten: ['gluten', 'wheat', 'maida', 'barley', 'rye', 'semolina', 'atta', 'celiac', 'coeliac', 'bread', 'roti', 'suji', 'rava', 'गेहूं', 'मैदा', 'ग्लूटेन', 'सूजी', 'आटा'],
+  soy: ['soy', 'soya', 'soybean', 'soyabean', 'soy sauce', 'tofu', 'सोया', 'सोयाबीन'],
+  egg: ['egg', 'anda', 'ande', 'egg white', 'egg yolk', 'mayo', 'mayonnaise', 'अंडा', 'अंडे', 'एग'],
+  shellfish: ['shellfish', 'shell fish', 'prawn', 'shrimp', 'crab', 'lobster', 'crustacean', 'mollusc', 'mollusk', 'jhinga', 'oyster', 'squid', 'clam', 'mussel', 'झींगा', 'झींगे', 'केकड़ा'],
   fish: ['fish', 'finfish', 'machli', 'machhli', 'मछली'],
 };
 /** One word that covers several labels. */
-const GROUPS: Record<string, string[]> = { nut: ['peanut', 'tree_nut'], seafood: ['shellfish', 'fish'] };
+const GROUPS: Record<string, string[]> = { nut: ['peanut', 'tree_nut'], नट: ['peanut', 'tree_nut'], नट्स: ['peanut', 'tree_nut'], seafood: ['shellfish', 'fish'] };
 
 const lookup = new Map<string, string[]>();
 for (const [key, words] of Object.entries(SYNONYMS)) {
   lookup.set(key.replace('_', ' '), [key]);
-  for (const w of words) lookup.set(w, [key]);
+  for (const w of words) lookup.set(w.replace(/\u093c/g, ''), [key]);
 }
 for (const [w, keys] of Object.entries(GROUPS)) lookup.set(w, keys);
 
-const clean = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
+/** Hindi is written with ँ or ं, and with or without the dot below, for the same word. */
+export const plainHindi = (s: string) => s.normalize('NFC').replace(/ँ/g, 'ं').replace(/\u093c/g, '');
+
+const clean = (s: string) => plainHindi(s).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
   .replace(/^(severe|severely|mild|strong|all|any|the) /, '').replace(/ (allergy|allergic|allergies|intolerant|intolerance|disease|free|products?|items?)$/, '').trim();
 
 /** The labels an allergen word stands for, or undefined when it is not one we know. */

@@ -22,7 +22,7 @@
 
 ## Stack
 
-NestJS, Next.js (static export served by NestJS, so one deployment and one URL), Postgres (Neon) with Drizzle, MCP TypeScript SDK v2, Vercel AI SDK, Render. All on free plans.
+NestJS, Next.js (static export served by NestJS, so one deployment and one URL), Postgres (Neon) with Drizzle, MCP TypeScript SDK v2, Vercel AI SDK. Planned for Render, deployed on Vercel. All on free plans.
 
 ## Steps
 

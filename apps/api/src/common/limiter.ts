@@ -1,4 +1,4 @@
-/** Fixed-window counter in memory. One process serves everything, so this is enough. */
+/** Fixed-window counter in memory. On Vercel each instance counts alone, so there it slows abuse down but is not an exact cap. */
 export class Limiter {
   private hits = new Map<string, { n: number; reset: number }>();
   private readonly max: number;

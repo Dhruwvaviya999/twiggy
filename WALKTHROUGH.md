@@ -40,7 +40,7 @@ The parts that must never go wrong are in code:
 
 - An order needs a preview from an earlier message, and then a clear yes.
 - "Yes but make it two" is a change, not a yes.
-- A yes counts only if Genie's last message showed the total. A yes to "want dessert too?" does not order anything.
+- A yes counts only if Genie's last message showed the total and its last question was about placing the order. A yes to "₹343. Want dessert too?" does not order anything.
 - Above ₹2,000 it takes two separate yes messages.
 - A new allergy, diet or budget after the preview cancels that preview.
 

@@ -14,7 +14,7 @@ export type AuthedRequest = Request & { user: User; token: string };
 const PUBLIC = 'twiggy:public', OWNER = 'twiggy:owner', LIMIT = 'twiggy:limit';
 /** Routes need a login unless they say otherwise. */
 export const Public = () => SetMetadata(PUBLIC, true);
-/** Refuses the token a user gave to an assistant, so an assistant cannot edit away an allergy or make more tokens. */
+/** Refuses every token meant for an assistant or a script (`mcp`, `eval`), so an assistant cannot edit away an allergy or make more tokens. */
 export const NotForAssistants = () => SetMetadata(OWNER, true);
 /** `total` caps all callers together, because X-Forwarded-For can be forged. */
 export const RateLimit = (perMinute: number, total: number) => SetMetadata(LIMIT, { each: new Limiter(perMinute, 60_000), all: new Limiter(total, 60_000) });
@@ -49,7 +49,7 @@ export class AuthGuard implements CanActivate {
     const token = /^Bearer (\S+)$/i.exec(req.header('authorization') ?? '')?.[1] ?? (req.cookies as Record<string, string>)?.session;
     const found = token ? await this.users.authenticate(token) : null;
     if (!found) throw new AppError('UNAUTHENTICATED', 'You are not logged in.', 'Log in, or send a valid bearer token.', 401);
-    if (found.kind === 'mcp' && this.reflector.get<boolean>(OWNER, c.getHandler())) throw new AppError('NOT_ALLOWED', 'A token made for an assistant cannot do this.', 'Ask the user to do it in the web app.', 403);
+    if (found.kind !== 'session' && this.reflector.get<boolean>(OWNER, c.getHandler())) throw new AppError('NOT_ALLOWED', 'This token cannot change the profile or make other tokens.', 'Do it in the web app, or get a new eval token with the profile you need.', 403);
     req.user = found.user;
     req.token = token!;
     return true;

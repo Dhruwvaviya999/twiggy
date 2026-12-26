@@ -110,12 +110,16 @@ export class CatalogService {
     // 1. What the text and cuisine refer to
     const tokens = [...tokenize(withoutLimits(withoutAvoidPhrases(query))), ...(input.cuisine ? tokenize(input.cuisine) : [])];
     const scored = rows.map((x) => {
-      const hay = words(`${x.d.name} ${x.r.cuisine} ${x.r.name}`);
-      return { ...x, score: tokens.filter((t) => matches(t, hay)).length };
+      const food = words(`${x.d.name} ${x.r.cuisine}`), name = words(x.r.name);
+      const inName = tokens.filter((t) => matches(t, name));
+      // One shared word does not name a restaurant: "Biryani Express 31" sells desserts, so "biryani" must not find its Gulab Jamun.
+      const isNamed = inName.length >= Math.min(2, name.filter((w) => !/^\d+$/.test(w)).length);
+      return { ...x, inName: inName.length, score: tokens.filter((t) => matches(t, food) || (isNamed && inName.includes(t))).length };
     });
     const top = Math.max(0, ...scored.map((x) => x.score));
-    const named = tokens.length ? scored.filter((x) => x.score === top && top > 0) : scored;
-    let match: 'exact' | 'partial' | 'alternatives' | 'none' = top === tokens.length ? 'exact' : top > 0 ? 'partial' : 'none';
+    const nameOnly = top === 0 && tokens.length > 0 && scored.some((x) => x.inName > 0);
+    const named = !tokens.length ? scored : nameOnly ? scored.filter((x) => x.inName > 0) : scored.filter((x) => x.score === top && top > 0);
+    let match: 'exact' | 'partial' | 'alternatives' | 'none' = top === tokens.length ? 'exact' : top > 0 || nameOnly ? 'partial' : 'none';
 
     // 2. Safety, then the user's filters, then opening hours
     const blocked = new Map<string, { count: number; examples: Set<string> }>();
@@ -138,7 +142,8 @@ export class CatalogService {
       return `It is ${istTime(now)} IST and matching restaurants are closed: ${names.slice(0, 4).join(', ')}. Nothing from them can be ordered now; tell the user when they open.`;
     };
     const asked = [query, input.cuisine].filter(Boolean).join(' / ');
-    if (match === 'partial') notes.push(`Nothing matches "${asked}" exactly. These are the closest matches; tell the user so before using one.`);
+    if (nameOnly) notes.push(`Nothing matches "${asked}" exactly: only part of a restaurant's name does, and no dish or cuisine. Tell the user it is not available before offering anything else.`);
+    else if (match === 'partial') notes.push(`Nothing matches "${asked}" exactly. These are the closest matches; tell the user so before using one.`);
     if (match === 'none') notes.push(`Nothing in ${user.city} matches "${asked}". Cuisines available here: ${cuisines.join(', ')}.`);
     if (hits.length === 0 && named.length > 0) {
       if (safe.length === 0) notes.push('Every match is blocked by the user\'s allergies or diet. Do not try to add them. Say why and offer an alternative.');

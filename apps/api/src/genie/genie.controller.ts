@@ -35,7 +35,7 @@ function friendly(e: unknown): string {
 @Controller('api/genie')
 export class GenieController {
   private readonly perUser = new Limiter(20, 60_000);
-  private readonly everyone = new Limiter(4000, 86_400_000); // caps the LLM bill
+  private readonly everyone = new Limiter(4000, 86_400_000); // limits LLM use per server instance
 
   constructor(private readonly ctx: Ctx, private readonly orders: OrdersService, private readonly config: GenieConfig) {}
 

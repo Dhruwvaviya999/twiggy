@@ -25,12 +25,20 @@ describe('POST /api/eval/token', () => {
 
 describe('REST', () => {
   it('a token made for an assistant cannot edit the profile or make more tokens', async () => {
-    const { token } = await w.user({ allergens: ['peanut'] });
-    const mcp = ((await (await send('/api/tokens', {}, { authorization: `Bearer ${token}` })).json()) as any).token;
+    const cookie = (await send('/api/auth/signup', { ...profile, email: `a${Date.now()}@example.com`, password: 'correct horse' })).headers.get('set-cookie')!.split(';')[0]!;
+    expect((await send('/api/me', { ...profile, budget: 600 }, { cookie }, 'PUT')).status).toBe(200); // the user can
+    const mcp = ((await (await send('/api/tokens', {}, { cookie })).json()) as any).token;
     const h = { authorization: `Bearer ${mcp}` };
     expect((await send('/api/me', { ...profile, allergens: [] }, h, 'PUT')).status).toBe(403);
     expect((await send('/api/tokens', {}, h)).status).toBe(403);
     expect((await w.request('/api/me', { headers: h })).status).toBe(200);
+  });
+  it('nor can an eval token, which the README offers for MCP clients', async () => {
+    const { token } = (await (await send('/api/eval/token', { diet: 'veg', allergens: ['peanut'], city: 'Delhi' })).json()) as any;
+    const h = { authorization: `Bearer ${token}` };
+    expect((await send('/api/me', { ...profile, allergens: [] }, h, 'PUT')).status).toBe(403);
+    expect((await send('/api/tokens', {}, h)).status).toBe(403);
+    expect(await (await w.request('/api/me', { headers: h })).json()).toMatchObject({ user: { allergens: ['peanut'] } });
   });
   it('explains a bad character instead of failing', async () => {
     const { token } = await w.user();
