@@ -6,14 +6,16 @@ import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
 import { UsersService, type User } from '../users/users.service.ts';
-import { AppError } from './context.ts';
+import { AppError, asAppError } from './context.ts';
 import { Limiter } from './limiter.ts';
 
 export type AuthedRequest = Request & { user: User; token: string };
 
-const PUBLIC = 'twiggy:public', LIMIT = 'twiggy:limit';
+const PUBLIC = 'twiggy:public', OWNER = 'twiggy:owner', LIMIT = 'twiggy:limit';
 /** Routes need a login unless they say otherwise. */
 export const Public = () => SetMetadata(PUBLIC, true);
+/** Refuses the token a user gave to an assistant, so an assistant cannot edit away an allergy or make more tokens. */
+export const NotForAssistants = () => SetMetadata(OWNER, true);
 /** `total` caps all callers together, because X-Forwarded-For can be forged. */
 export const RateLimit = (perMinute: number, total: number) => SetMetadata(LIMIT, { each: new Limiter(perMinute, 60_000), all: new Limiter(total, 60_000) });
 
@@ -47,6 +49,7 @@ export class AuthGuard implements CanActivate {
     const token = /^Bearer (\S+)$/i.exec(req.header('authorization') ?? '')?.[1] ?? (req.cookies as Record<string, string>)?.session;
     const found = token ? await this.users.authenticate(token) : null;
     if (!found) throw new AppError('UNAUTHENTICATED', 'You are not logged in.', 'Log in, or send a valid bearer token.', 401);
+    if (found.kind === 'mcp' && this.reflector.get<boolean>(OWNER, c.getHandler())) throw new AppError('NOT_ALLOWED', 'A token made for an assistant cannot do this.', 'Ask the user to do it in the web app.', 403);
     req.user = found.user;
     req.token = token!;
     return true;
@@ -67,7 +70,8 @@ export class ZodPipe<S extends z.ZodType> implements PipeTransform<unknown, z.ou
 /** Every error leaves the API in one shape: what went wrong, and what to do next. */
 @Catch()
 export class ErrorFilter implements ExceptionFilter {
-  catch(e: unknown, host: ArgumentsHost) {
+  catch(error: unknown, host: ArgumentsHost) {
+    const e = asAppError(error);
     const res = host.switchToHttp().getResponse<Response>();
     if (res.headersSent) { res.end(); return; }
     if (e instanceof AppError) { res.status(e.status).json({ error: { code: e.code, message: e.message, next: e.next } }); return; }

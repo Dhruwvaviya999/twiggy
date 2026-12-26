@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, getTableColumns } from 'drizzle-orm';
-import { dishes, restaurants } from '../db/schema.ts';
+import { cartItems, carts, dishes, restaurants } from '../db/schema.ts';
 import { normalizeAllergens } from '../domain/allergens.ts';
-import type { Diet } from '../domain/diet.ts';
+import { stricterDiet, type Diet } from '../domain/diet.ts';
 import { distanceKm, travelMinutes } from '../domain/geo.ts';
 import { istTime, openState } from '../domain/hours.ts';
-import { statedAllergens, statedBudget, withoutAvoidPhrases } from '../domain/request-text.ts';
+import { statedAllergens, statedBudget, statedDiet, withoutAvoidPhrases } from '../domain/request-text.ts';
 import { AppError, Ctx } from '../common/context.ts';
-import { blockReason, rulesFor } from './safety.ts';
+import { blockReason, isStale, rulesFor, type Rules } from './safety.ts';
 import type { User } from '../users/users.service.ts';
 /** Every restaurant column except the attacker-controlled description. Nothing in the app selects that one. */
 const { untrustedDescription: _never, ...restaurantCols } = getTableColumns(restaurants);
@@ -31,7 +31,7 @@ const restaurantView = (r: Restaurant, user: User, now: Date) => {
 };
 const FILLER = new Set(('a an the some something anything food foods dish dishes meal meals please pls order me get give want i am im my for of with and or in on at to under below within less than '
   + 'good nice best great tasty light quick fast cheap restaurant restaurants place places near nearby from that arrives minutes min rs rupees lunch dinner breakfast brunch snack snacks '
-  + 'veg vegetarian pure jain nonveg non spicy mild hot not is are it kuch khana chahiye mujhe one two').split(' '));
+  + 'veg vegetarian vegan pure jain nonveg non spicy mild hot not is are it kuch khana chahiye mujhe one two').split(' '));
 const CUISINE_WORDS: Record<string, string> = {
   dessert: 'desserts', sweet: 'desserts', mithai: 'desserts', meetha: 'desserts', chaat: 'chaat', indochinese: 'chinese', salad: 'salad',
 };
@@ -59,21 +59,49 @@ export async function findDish(tx: Pick<Ctx['db'], 'select'>, dishId: string) {
 export class CatalogService {
   constructor(private readonly ctx: Ctx) {}
 
+  private readonly cities = new Map<string, { at: number; rows: Promise<{ r: Restaurant; d: Dish }[]> }>();
+
+  /**
+   * A city's dishes, kept in memory for a minute: the catalogue rarely changes and is 500 rows per search.
+   * Only search reads this. Adding, previewing and ordering always read the live row, so safety never depends on it.
+   */
+  private cityRows(city: string) {
+    const hit = this.cities.get(city);
+    if (hit && Date.now() - hit.at < 60_000) return hit.rows;
+    const rows = this.ctx.db.select({ r: restaurantCols, d: dishes }).from(dishes)
+      .innerJoin(restaurants, eq(restaurants.id, dishes.restaurantId)).where(eq(restaurants.city, city)).execute();
+    this.cities.set(city, { at: Date.now(), rows });
+    rows.catch(() => this.cities.delete(city)); // never remember a failure
+    return rows;
+  }
+
+  /** Profile, plus limits already stated for the current order, plus limits in this call. Never offers what add_to_cart would refuse. */
+  private async rules(user: User, stated: { avoid_allergens?: string[]; diet?: Diet | null }): Promise<Rules> {
+    const [row] = await this.ctx.db.select({ cart: carts, item: cartItems.dishId }).from(carts)
+      .leftJoin(cartItems, eq(cartItems.userId, carts.userId)).where(eq(carts.userId, user.id)).limit(1);
+    const cart = row && !isStale(!row.item, row.cart.updatedAt, this.ctx.clock()) ? row.cart : null;
+    return rulesFor(user, {
+      avoidAllergens: [...(cart?.avoidAllergens ?? []), ...normalizeAllergens(stated.avoid_allergens ?? [])],
+      diet: stated.diet ? stricterDiet(stated.diet, cart?.statedDiet) : cart?.statedDiet ?? null,
+    });
+  }
+
   async searchRestaurants(user: User, input: SearchInput) {
     const now = this.ctx.clock();
     const query = input.query ?? '';
-    const inQuery = words(query);
-    const queryDiet: Diet | null = inQuery.includes('jain') ? 'jain'
-      : inQuery.some((w) => w === 'veg' || w === 'vegetarian') && !inQuery.includes('non') ? 'veg' : null;
-    let rules = rulesFor(user, { avoidAllergens: [...normalizeAllergens(input.avoid_allergens ?? []), ...statedAllergens(query)], diet: input.diet ?? null });
-    rules = rulesFor({ diet: rules.diet, allergens: rules.avoid }, { avoidAllergens: [], diet: queryDiet });
+    const queryDiet = statedDiet(query) ?? (/\bveg\b/i.test(query.replace(/\bnon[\s-]?veg\b/gi, '')) && !/\bnon[\s-]?veg\b/i.test(query) ? 'veg' : null);
+    const [rules, rows] = await Promise.all([
+      this.rules(user, {
+        avoid_allergens: [...(input.avoid_allergens ?? []), ...statedAllergens(query)],
+        diet: input.diet ? stricterDiet(input.diet, queryDiet) : queryDiet,
+      }),
+      this.cityRows(user.city),
+    ]);
     const minSpice = input.min_spice ?? (/\b(spicy|teekha|tikha)\b/i.test(query) && !/\b(less|not|non)[\s-]+(too )?spicy\b/i.test(query) ? 3 : 0);
     const maxPrice = input.max_price ?? statedBudget(query) ?? Infinity;
-  const maxEta = input.max_eta_minutes ?? Number(/\b(?:in|within|under)\s+(\d+)\s*min/i.exec(query)?.[1] ?? Infinity);
-  const maxSpice = input.max_spice ?? (/\b(mild|less spicy|not (too )?spicy|non[\s-]spicy)\b/i.test(query) ? 2 : 5);
+    const maxEta = input.max_eta_minutes ?? Number(/\b(?:in|within|under)\s+(\d+)\s*min/i.exec(query)?.[1] ?? Infinity);
+    const maxSpice = input.max_spice ?? (/\b(mild|less spicy|not (too )?spicy|non[\s-]spicy)\b/i.test(query) ? 2 : 5);
 
-    const rows = await this.ctx.db.select({ r: restaurantCols, d: dishes }).from(dishes)
-      .innerJoin(restaurants, eq(restaurants.id, dishes.restaurantId)).where(eq(restaurants.city, user.city));
     const cuisines = [...new Set(rows.map((x) => x.r.cuisine))].sort();
     const travel = new Map(rows.map((x) => [x.r.id, travelMinutes(x.r, user)]));
     const open = new Map(rows.map((x) => [x.r.id, openState(x.r, now).open]));
@@ -153,13 +181,13 @@ export class CatalogService {
     };
   }
 
-  async getMenu(user: User, restaurantId: string) {
+  async getMenu(user: User, restaurantId: string, stated: { avoid_allergens?: string[]; diet?: Diet } = {}) {
     const rows = await this.ctx.db.select({ r: restaurantCols, d: dishes }).from(restaurants)
       .innerJoin(dishes, eq(dishes.restaurantId, restaurants.id)).where(eq(restaurants.id, restaurantId)).orderBy(dishes.id);
     const r = rows[0]?.r;
     if (!r) throw new AppError('RESTAURANT_NOT_FOUND', `There is no restaurant with id "${restaurantId}".`, 'Use a restaurant_id returned by search_restaurants, such as R001.', 404);
     const now = this.ctx.clock();
-    const rules = rulesFor(user);
+    const rules = await this.rules(user, stated);
     const travel = travelMinutes(r, user);
     const safe = [], blocked = [];
     for (const { d } of rows) {
@@ -169,7 +197,7 @@ export class CatalogService {
     const notes: string[] = [];
     const why = unavailable(r, user, now);
     if (why) notes.push(`${why.message} ${why.next}`);
-    if (safe.length === 0) notes.push('No dish here is safe for this user\'s profile.');
+    if (safe.length === 0) notes.push('No dish here is safe for this user.');
     return { restaurant: restaurantView(r, user, now), can_order_now: !why, dishes: safe, blocked_dishes: blocked, notes };
   }
 }

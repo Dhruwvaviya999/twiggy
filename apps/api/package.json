@@ -14,6 +14,7 @@
     "@ai-sdk/anthropic": "^4.0.128",
     "@ai-sdk/google": "^4.0.149",
     "@ai-sdk/groq": "^4.0.102",
+    "@ai-sdk/provider": "^4.0.43",
     "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/node": "^2.1.3",
     "@modelcontextprotocol/server": "^2.6.0",

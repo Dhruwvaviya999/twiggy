@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { DIETS } from '../domain/diet.ts';
 import type { CatalogService } from '../catalog/catalog.service.ts';
 import { MAX_QUANTITY, type CartService } from '../cart/cart.service.ts';
-import { AppError } from '../common/context.ts';
+import { AppError, asAppError } from '../common/context.ts';
+import { allergens } from '../common/schemas.ts';
 import type { OrdersService } from '../orders/orders.service.ts';
 import type { User } from '../users/users.service.ts';
 
@@ -12,7 +13,7 @@ export type McpServices = { catalog: CatalogService; cart: CartService; orders: 
 const rupees = z.number().int().positive().max(1_000_000);
 const limits = {
   budget: rupees.optional().describe('Total budget in rupees, only if the user stated one for this order. Overrides the profile budget and is enforced.'),
-  avoid_allergens: z.array(z.string().max(40)).max(20).optional().describe('Allergens the user mentioned for this order. The profile allergies always apply; no need to repeat them.'),
+  avoid_allergens: allergens.optional().describe('Allergens the user mentioned for this order. The profile allergies always apply; no need to repeat them.'),
   diet: z.enum(DIETS).optional().describe('A stricter diet the user stated for this order. It cannot loosen the profile diet.'),
 };
 const dishId = z.string().max(20).describe('Dish id from search_restaurants or get_menu, e.g. "D0001"');
@@ -60,7 +61,8 @@ export function buildMcpServer({ catalog, cart, orders }: McpServices, user: Use
     try {
       const out = await fn();
       return { content: [{ type: 'text' as const, text: JSON.stringify(out) }], structuredContent: out };
-    } catch (e) {
+    } catch (error) {
+      const e = asAppError(error);
       if (!(e instanceof AppError)) console.error('tool failed:', e);
       const text = e instanceof AppError ? `${e.code}: ${e.message} What to do next: ${e.next}`
         : 'INTERNAL_ERROR: Something went wrong on our side. What to do next: try the same call once more.';
@@ -97,14 +99,14 @@ export function buildMcpServer({ catalog, cart, orders }: McpServices, user: Use
 
   server.registerTool('get_menu', {
     title: 'Get a restaurant menu',
-    description: 'The menu of one restaurant. `dishes` are safe for this user. `blocked_dishes` are not, with the reason, and cannot be ordered.',
-    inputSchema: z.strictObject({ restaurant_id: z.string().max(20).describe('Restaurant id, e.g. "R001"') }),
+    description: 'The menu of one restaurant. `dishes` are safe for this user. `blocked_dishes` are not, with the reason, and cannot be ordered. Pass avoid_allergens or diet if the user stated them for this order.',
+    inputSchema: z.strictObject({ restaurant_id: z.string().max(20).describe('Restaurant id, e.g. "R001"'), avoid_allergens: limits.avoid_allergens, diet: limits.diet }),
     outputSchema: z.object({
       restaurant: RestaurantInfo, can_order_now: z.boolean(), dishes: z.array(Dish),
       blocked_dishes: z.array(z.object({ dish_id: z.string(), name: z.string(), reason: z.string() })), notes: z.array(z.string()),
     }),
     annotations: readOnly,
-  }, ({ restaurant_id }) => run(() => catalog.getMenu(user, restaurant_id)));
+  }, ({ restaurant_id, ...stated }) => run(() => catalog.getMenu(user, restaurant_id, stated)));
 
   server.registerTool('add_to_cart', {
     title: 'Add a dish to the cart',

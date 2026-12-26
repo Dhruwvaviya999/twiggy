@@ -3,7 +3,7 @@ services:
     name: twiggy-genie
     runtime: node
     plan: free
-    region: singapore
+    region: virginia # same region as the Neon database
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /healthz

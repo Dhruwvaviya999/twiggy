@@ -11,6 +11,10 @@ export const rulesFor = (user: Pick<User, 'diet' | 'allergens'>, stated?: Stated
   avoid: [...new Set([...user.allergens, ...(stated?.avoidAllergens ?? [])])].sort(),
 });
 
+/** Limits left over from an abandoned request stop counting once the cart has been empty for this long. */
+const STALE_MS = 30 * 60_000;
+export const isStale = (cartIsEmpty: boolean, updatedAt: Date, now: Date) => cartIsEmpty && now.getTime() - updatedAt.getTime() > STALE_MS;
+
 /** The one function that decides whether a dish is allowed. Search, menu, cart, preview and order all call it. */
 export function blockReason(dish: { name: string; vegType: string; jainFriendly: boolean; allergens: string[] | null }, rules: Rules): string | null {
   return allergenBlock(dish, rules.avoid) ?? dietBlock(dish, rules.diet);

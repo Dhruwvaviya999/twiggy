@@ -3,7 +3,7 @@ import { dynamicTool, isStepCount, jsonSchema, streamText, type ModelMessage, ty
 import type { User } from '../users/users.service.ts';
 import { afterTool, beforeTool, beginTurn, type Gate, type UserInput } from './gate.ts';
 import type { Llm } from './llm.ts';
-import { instructions } from './prompt.ts';
+import { instructions, replyLanguage } from './prompt.ts';
 
 export type GenieEvent =
   | { type: 'text'; delta: string }
@@ -57,7 +57,7 @@ export async function runTurn(o: {
           ok = !r.isError;
           text = r.content.flatMap((c) => (c.type === 'text' ? [c.text] : [])).join('\n');
           result = ok ? r.structuredContent : text;
-          if (ok) afterTool(o.gate, name, r.structuredContent as Record<string, unknown>);
+          afterTool(o.gate, name, ok, ok ? (r.structuredContent as Record<string, unknown>) : text);
         } catch (e) {
           console.error(`tool ${name} failed:`, e);
           text = result = 'TOOL_UNAVAILABLE: The tool could not be reached. Try once more, then tell the user.';
@@ -80,11 +80,14 @@ export async function runTurn(o: {
 
     // The button is an exact, explicit yes, so go straight to place_order. The gate still decides.
     const p = o.gate.pending;
-    const buttonOrder = !!o.input.confirmId && turn.consent === 'yes' && p && (!p.requiresExtra || p.yeses >= 2);
+    const buttonOrder = !!o.input.confirmId && turn.orderYes && p && (!p.requiresExtra || p.yeses >= 2);
 
+    const language = replyLanguage([o.input.text, ...o.history.filter((m) => m.role === 'user').map(textOf).reverse()]);
     const result = streamText({
-      model: o.llm.model, instructions: instructions(o.user, o.now), messages: [...trimHistory(o.history), userMessage], tools,
-      stopWhen: isStepCount(MAX_STEPS), maxRetries: 5, reasoning: 'low', abortSignal: o.signal,
+      model: o.llm.model, instructions: instructions(o.user, o.now, language), tools,
+      // The reminder is not stored. Without it, small models keep the language of their earlier replies.
+      messages: [...trimHistory(o.history), { ...userMessage, content: `${o.input.text}\n\n(Reply in ${language}.)` }],
+      stopWhen: isStepCount(MAX_STEPS), maxRetries: 3, reasoning: 'low', abortSignal: o.signal,
       prepareStep: ({ stepNumber }) => (buttonOrder && stepNumber === 0 ? { toolChoice: { type: 'tool', toolName: 'place_order' } } : {}),
       onError: () => {}, // reported below, from the stream
     });

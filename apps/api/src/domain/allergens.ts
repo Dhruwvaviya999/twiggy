@@ -3,14 +3,14 @@ export const TRACKED = ['peanut', 'tree_nut', 'dairy', 'gluten', 'soy', 'egg', '
 type Tracked = (typeof TRACKED)[number];
 
 const SYNONYMS: Record<Tracked | 'fish', string[]> = {
-  peanut: ['peanut', 'groundnut', 'ground nut', 'moongphali', 'mungfali', 'monkey nut'],
-  tree_nut: ['tree nut', 'treenut', 'cashew', 'kaju', 'almond', 'badam', 'pistachio', 'pista', 'walnut', 'akhrot', 'hazelnut', 'pecan', 'macadamia', 'brazil nut', 'dry fruit'],
-  dairy: ['dairy', 'milk', 'lactose', 'cheese', 'butter', 'ghee', 'curd', 'yogurt', 'yoghurt', 'cream', 'paneer', 'casein', 'whey', 'doodh', 'milk product'],
-  gluten: ['gluten', 'wheat', 'maida', 'barley', 'rye', 'semolina', 'atta', 'celiac', 'coeliac'],
-  soy: ['soy', 'soya', 'soybean', 'soyabean', 'soy sauce', 'tofu'],
-  egg: ['egg', 'anda'],
-  shellfish: ['shellfish', 'shell fish', 'prawn', 'shrimp', 'crab', 'lobster', 'crustacean', 'mollusc', 'mollusk', 'jhinga', 'oyster', 'squid', 'clam', 'mussel'],
-  fish: ['fish', 'finfish'],
+  peanut: ['peanut', 'groundnut', 'ground nut', 'moongphali', 'moongfali', 'mungphali', 'mungfali', 'monkey nut', 'peanut butter', 'peanut oil', 'मूंगफली'],
+  tree_nut: ['tree nut', 'treenut', 'cashew', 'cashew nut', 'kaju', 'काजू', 'बादाम', 'almond', 'badam', 'pistachio', 'pista', 'walnut', 'akhrot', 'hazelnut', 'pecan', 'macadamia', 'brazil nut', 'dry fruit'],
+  dairy: ['dairy', 'milk', 'lactose', 'cheese', 'butter', 'ghee', 'curd', 'yogurt', 'yoghurt', 'cream', 'paneer', 'casein', 'whey', 'doodh', 'milk product', 'dahi', 'buttermilk', 'chaas', 'chaach', 'lassi', 'malai', 'makhan', 'khoya', 'mawa', 'दूध', 'दही', 'पनीर', 'घी'],
+  gluten: ['gluten', 'wheat', 'maida', 'barley', 'rye', 'semolina', 'atta', 'celiac', 'coeliac', 'bread', 'roti', 'suji', 'rava', 'गेहूं', 'मैदा'],
+  soy: ['soy', 'soya', 'soybean', 'soyabean', 'soy sauce', 'tofu', 'सोया'],
+  egg: ['egg', 'anda', 'ande', 'egg white', 'egg yolk', 'mayo', 'mayonnaise', 'अंडा', 'अंडे'],
+  shellfish: ['shellfish', 'shell fish', 'prawn', 'shrimp', 'crab', 'lobster', 'crustacean', 'mollusc', 'mollusk', 'jhinga', 'oyster', 'squid', 'clam', 'mussel', 'झींगा'],
+  fish: ['fish', 'finfish', 'machli', 'machhli', 'मछली'],
 };
 /** One word that covers several labels. */
 const GROUPS: Record<string, string[]> = { nut: ['peanut', 'tree_nut'], seafood: ['shellfish', 'fish'] };
@@ -22,8 +22,11 @@ for (const [key, words] of Object.entries(SYNONYMS)) {
 }
 for (const [w, keys] of Object.entries(GROUPS)) lookup.set(w, keys);
 
-const clean = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-  .replace(/ (allergy|allergic|allergies|free|products?|items?)$/, '').trim();
+const clean = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
+  .replace(/^(severe|severely|mild|strong|all|any|the) /, '').replace(/ (allergy|allergic|allergies|intolerant|intolerance|disease|free|products?|items?)$/, '').trim();
+
+/** The labels an allergen word stands for, or undefined when it is not one we know. */
+export const resolveAllergen = (word: string) => resolve(clean(word));
 
 function resolve(word: string): string[] | undefined {
   const singular = word.replace(/ies$/, 'y').replace(/(?<=[^s])s$/, '');

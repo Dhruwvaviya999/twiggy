@@ -1,22 +1,23 @@
 import { Body, Controller, Get, HttpCode, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
-import { CurrentUser, Public, RateLimit, Token, ZodPipe } from '../common/http.ts';
+import { CurrentUser, NotForAssistants, Public, RateLimit, Token, ZodPipe } from '../common/http.ts';
 import { allergens, budget, city } from '../common/schemas.ts';
 import { TRACKED } from '../domain/allergens.ts';
 import { DIETS } from '../domain/diet.ts';
 import { CITIES } from '../domain/geo.ts';
 import { UsersService, type User } from './users.service.ts';
 
-const Profile = z.object({
+// Strict, so that a misspelt "allergies" is an error and not a user without allergies.
+const Profile = z.strictObject({
   name: z.string().trim().min(1).max(60), diet: z.enum(DIETS), allergens, city, area: z.string().max(40).nullish(),
   addressLine: z.string().trim().min(3).max(160), budget,
 });
 const email = z.string().trim().max(200).pipe(z.email());
 const SignUp = Profile.extend({ email, password: z.string().min(8).max(200) });
-const LogIn = z.object({ email, password: z.string().max(200) });
-const EvalUser = z.object({ diet: z.enum(DIETS), allergens: allergens.default([]), city, budget });
-const NewToken = z.object({ label: z.string().trim().min(1).max(40).default('MCP client') });
+const LogIn = z.strictObject({ email, password: z.string().max(200) });
+const EvalUser = z.strictObject({ diet: z.enum(DIETS), allergens: allergens.default([]), city, budget });
+const NewToken = z.strictObject({ label: z.string().trim().min(1).max(40).default('MCP client') });
 
 export const publicUser = (u: User) => ({
   name: u.name, email: u.email, diet: u.diet, allergens: u.allergens, budget: u.defaultBudget, city: u.city, address: u.addressLine,
@@ -59,13 +60,13 @@ export class UsersController {
   @Get('me')
   me(@CurrentUser() user: User) { return { user: publicUser(user) }; }
 
-  @Put('me')
+  @NotForAssistants() @Put('me')
   async update(@CurrentUser() user: User, @Body(new ZodPipe(Profile)) p: z.output<typeof Profile>) {
     return { user: publicUser(await this.users.updateProfile(user.id, p)) };
   }
 
   /** A bearer token for Cursor, Claude Desktop or any other MCP client. */
-  @HttpCode(200) @Post('tokens')
+  @NotForAssistants() @HttpCode(200) @Post('tokens')
   async token(@CurrentUser() user: User, @Body(new ZodPipe(NewToken)) b: z.output<typeof NewToken>) {
     const { token, expiresAt } = await this.users.issueToken(user.id, 'mcp', b.label);
     return { token, expires_at: expiresAt.toISOString() };

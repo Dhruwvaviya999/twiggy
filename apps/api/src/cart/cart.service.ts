@@ -7,10 +7,9 @@ import { stricterDiet, type Diet } from '../domain/diet.ts';
 import { travelMinutes } from '../domain/geo.ts';
 import { findDish, restaurantCols, unavailable } from '../catalog/catalog.service.ts';
 import { AppError, Ctx } from '../common/context.ts';
-import { blockReason, rulesFor } from '../catalog/safety.ts';
+import { blockReason, isStale, rulesFor } from '../catalog/safety.ts';
 import type { User } from '../users/users.service.ts';
 export const MAX_QUANTITY = 50;
-const STALE_MS = 30 * 60_000;
 export type StatedLimits = { budget?: number; avoid_allergens?: string[]; diet?: Diet };
 export async function readCart(tx: Pick<Tx, 'select'>, cart: typeof carts.$inferSelect, user: User) {
   const lines = await tx.select({ d: dishes, quantity: cartItems.quantity }).from(cartItems)
@@ -81,9 +80,7 @@ export class CartService {
   async stateLimits(userId: string, s: StatedLimits) {
     await this.withCart(userId, async (tx, cart) => {
       const [item] = await tx.select({ id: cartItems.dishId }).from(cartItems).where(eq(cartItems.userId, userId)).limit(1);
-      // Limits left over from an abandoned request must not leak into a new one.
-      const stale = !item && this.ctx.clock().getTime() - cart.updatedAt.getTime() > STALE_MS;
-      const base = stale ? { statedBudget: null, avoidAllergens: [] as string[], statedDiet: null } : cart;
+      const base = isStale(!item, cart.updatedAt, this.ctx.clock()) ? { statedBudget: null, avoidAllergens: [] as string[], statedDiet: null } : cart;
       const next = {
         statedBudget: s.budget ?? base.statedBudget,
         avoidAllergens: [...new Set([...base.avoidAllergens, ...normalizeAllergens(s.avoid_allergens ?? [])])].sort(),
@@ -104,7 +101,10 @@ export class CartService {
     return this.withCart(userId, async (tx, cart, user) => {
       const { d, r } = await findDish(tx, input.dish_id);
       const why = blockReason(d, rulesFor(user, { avoidAllergens: cart.avoidAllergens, diet: cart.statedDiet }));
-      if (why) throw new AppError('DISH_BLOCKED', `${d.name} (${d.id}) cannot be added: ${why}.`, 'This rule cannot be overridden. Tell the user why and offer a safe dish from search_restaurants.');
+      if (why) {
+        const forOrder = blockReason(d, rulesFor(user)) ? '' : ' The user stated this limit for the current order, not in their profile. It lasts until the order is placed, or until the cart has been empty for 30 minutes.';
+        throw new AppError('DISH_BLOCKED', `${d.name} (${d.id}) cannot be added: ${why}.${forOrder}`, 'This rule cannot be overridden. Tell the user why and offer a safe dish from search_restaurants.');
+      }
       const closed = unavailable(r, user, this.ctx.clock());
       if (closed) throw closed;
       const current = await readCart(tx, cart, user);

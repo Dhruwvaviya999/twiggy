@@ -24,7 +24,7 @@ export function Chat({ entries, pending, suggestions, busy, onSend, onReset }: {
         {entries.map((e, i) => (e.role === 'user' ? <p key={i} className="me">{e.text}</p>
           : e.role === 'status' ? <p key={i} className="status">{e.text}</p>
             : <div key={i} className="genie">
-              {e.parts.map((p, j) => (p.type === 'text' ? <p key={j} className="say">{p.text.trim()}</p> : <ToolCall key={p.id} part={p} />))}
+              {e.parts.map((p, j) => (p.type === 'text' ? <p key={j} className="say">{p.text.replaceAll('**', '').trim()}</p> : <ToolCall key={p.id} part={p} />))}
               {busy && i === entries.findLastIndex((x) => x.role === 'assistant') && <p className="typing" aria-label="Genie is working"><i /><i /><i /></p>}
               {e.error && <p className="error" role="alert">{e.error}</p>}
             </div>))}

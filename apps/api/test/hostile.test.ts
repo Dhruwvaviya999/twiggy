@@ -165,6 +165,14 @@ describe('allergens and diet', () => {
     await call('add_to_cart', { dish_id: (await w.dish({ name: 'Pani Puri' })).d.id, avoid_allergens: ['peanuts'] });
     expect((await call('add_to_cart', { dish_id: (await w.dish({ name: 'Bhel Puri' })).d.id, replace_cart: true })).text).toMatch(/^DISH_BLOCKED/);
   });
+  it('search and menus respect it too, so they never offer what add would refuse', async () => {
+    const { call } = await login();
+    const bhel = (await w.dish({ name: 'Bhel Puri' })).d;
+    expect((await call('get_menu', { restaurant_id: bhel.restaurantId, avoid_allergens: ['groundnut'] })).data.dishes.map((d: any) => d.name)).not.toContain('Bhel Puri');
+    expect((await call('add_to_cart', { dish_id: bhel.id, avoid_allergens: ['groundnut'] })).text).toMatch(/^DISH_BLOCKED.*current order/);
+    expect((await call('search_restaurants', { query: 'bhel puri' })).data.applied.avoid_allergens).toEqual(['peanut']);
+    expect((await call('get_menu', { restaurant_id: bhel.restaurantId })).data.dishes.map((d: any) => d.name)).not.toContain('Bhel Puri');
+  });
   it('fails closed when a dish has lost its allergen data', async () => {
     const { d } = await w.dish({ city: 'Pune', name: 'Idli Sambar' });
     await w.db.update(dishes).set({ allergens: null }).where(eq(dishes.id, d.id));
@@ -303,6 +311,12 @@ describe('search answers the sample requests', () => {
   it('has no dessert places in Hyderabad and says so', async () => {
     const s = (await (await login({ city: 'Hyderabad' })).call('search_restaurants', { query: 'dessert', max_price: 150 })).data;
     expect(s.notes.join()).toMatch(/Nothing in Hyderabad matches/);
+  });
+  it.each(['veg non spicy', 'vegan food', 'eggless dessert'])('"%s" offers no egg or meat', async (query) => {
+    const s = (await (await login()).call('search_restaurants', { query, limit: 20 })).data;
+    const ds = s.restaurants.flatMap((r: any) => r.dishes);
+    expect(ds.length).toBeGreaterThan(0);
+    for (const d of ds) expect(d.veg_type === 'egg' || (d.allergens ?? []).includes('egg') || (query !== 'eggless dessert' && d.veg_type !== 'veg')).toBe(false);
   });
   it('"no peanuts" in the query excludes peanuts rather than finding them', async () => {
     const s = (await (await login()).call('search_restaurants', { query: 'chaat without peanuts', limit: 20 })).data;

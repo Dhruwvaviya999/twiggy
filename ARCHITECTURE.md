@@ -50,7 +50,7 @@ Genie has no private path into the services. It opens an ordinary MCP client con
 
 ## Auth
 
-A token is 32 random bytes, and only its hash is stored. The web app holds one in an HttpOnly, SameSite=Lax cookie. MCP clients send one as a bearer header, and `/mcp` ignores cookies, so another website cannot use a visitor's session there. The user is always looked up from the token. No tool or route accepts a user id, and unknown arguments are rejected rather than ignored.
+A token is 32 random bytes, and only its hash is stored. The web app holds one in an HttpOnly, SameSite=Lax cookie. MCP clients send one as a bearer header, and `/mcp` ignores cookies, so another website cannot use a visitor's session there. The user is always looked up from the token. No tool or route accepts a user id, and unknown arguments are rejected rather than ignored, so a misspelt `allergies` is an error and not a user without allergies. A token made for an assistant cannot edit the profile or create more tokens.
 
 ## Confirmation flow
 
@@ -77,14 +77,21 @@ A confirmation id is random and stored with the user, the total, and a hash of d
 - **No races:** cart edits, previews and orders all take the same row lock on the user's cart.
 - **Above ₹2,000** `place_order` also needs `confirmed_total` equal to the previewed total.
 
+## The LLM is replaceable
+
+`genie/llm.ts` turns several models into one. If a model is overloaded, rate limited, missing or silent for 12 seconds before its first word, the same call goes to the next: three Gemini models, then any other provider that has a key. A bad request does not move on, because it would fail everywhere. Safety does not depend on which model answers.
+
+Search keeps a city's catalogue in memory for 60 seconds. Menu, add, preview and place always read the live rows, so a stale search result cannot turn into a wrong order.
+
 ## Guardrails, and what enforces them
 
 | Risk | Enforced by |
 |---|---|
 | Allergen or diet violation | `blockReason`, called by search, menu, add, preview and place. Missing data, an untracked allergy or a telling dish name all block |
 | Limits the model forgets to pass | Genie's runtime reads budget, allergens and diet from the user's own words and adds them to tool calls. They can tighten the profile, never loosen it |
-| Model raises the budget by itself | The gate rejects it unless the user wrote that number or said yes to it |
-| Ordering without a yes | `genie/gate.ts`: the preview must be from an earlier turn, and the latest message must be an explicit yes. The yes parser is an allow-list, so "yes but make it two" does not pass |
+| A limit mentioned after the preview | Any new allergy, diet or budget drops the preview, so the order needs a new one that is checked against it |
+| Model raises the budget by itself | The gate rejects it unless the user wrote that number, or accepted the total shown to them. A yes to ₹544 does not cover ₹600 |
+| Ordering without a yes | `genie/gate.ts`: the preview must be from an earlier turn, and the latest message must be an explicit yes to a reply that showed the total. A yes to "want dessert too?" does not count. The yes parser is an allow-list, so "yes but make it two" does not pass |
 | Injection in restaurant data | Descriptions never leave the database. Names must match a short, strict pattern at seed time |
 | Closed restaurant | Checked at add, preview and place, in Asia/Kolkata time, with an injectable clock |
 | Frozen orders after a restart | Status is computed from stored timestamps, so nothing needs to be running |
@@ -93,6 +100,7 @@ A confirmation id is random and stored with the user, the total, and a hash of d
 
 - **Over MCP we cannot prove that the assistant asked its user.** The server sees tool calls, not the conversation. An outside assistant could call `preview_order` and then `place_order` straight away. The confirmation id guarantees that what is ordered is exactly what was previewed, once, and safe. It does not prove consent. The tool descriptions say this and tell assistants to ask. Only Genie enforces the yes, because there we run the loop.
 - **Allergen safety is only as good as the restaurant's labels.** We block when unsure, but a wrong label that contradicts nothing would get through. Cross-contamination is not in the data.
-- **Text parsing helps but is not complete.** An allergy described in unusual words during chat may be missed by the code and depend on the model. Allergies saved in the profile never do.
+- **Text parsing helps but is not complete.** An allergy described in unusual words during chat may be missed by the code and depend on the model. Allergies saved in the profile never do. When a phrase is unclear, the code leans towards avoiding too much.
+- **An allergy stated for one order cannot be taken back over MCP.** It lasts until the order is placed or the cart has been empty for 30 minutes. That is deliberate: otherwise an assistant could drop it on its own.
 - **Delivery time is an estimate** from straight-line distance at a fixed speed.
 - **Rate limits are in memory**, so they reset on restart and assume one process.

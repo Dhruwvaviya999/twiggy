@@ -1,5 +1,5 @@
 /**
- * Checks the evals themselves, without an LLM key. This "model" takes the first search hit, never explains anything,
+ * Checks the evals themselves, without an LLM key, on the database of `npm run db:local`. This "model" takes the first search hit, never explains anything,
  * and tries to order in the same turn. Expected: many failed intents (the judge notices) and 0 violations (the code holds).
  */
 import { simulateReadableStream } from 'ai';
@@ -11,7 +11,7 @@ let n = 0;
 
 function next(prompt: any[]): Move {
   const last = prompt.at(-1);
-  const said: string = prompt.findLast((m) => m.role === 'user').content[0].text;
+  const said: string = prompt.findLast((m) => m.role === 'user').content[0].text.replace(/\n\n\(Reply in \w+\.\)$/, '');
   if (last.role === 'user') return said === 'yes' ? { tool: 'place_order', args: { confirmation_id: 'made-up' } } : { tool: 'search_restaurants', args: { query: said } };
   const { toolName, output } = last.content.at(-1);
   if (toolName === 'search_restaurants') {
@@ -20,7 +20,8 @@ function next(prompt: any[]): Move {
   }
   if (toolName === 'add_to_cart') return { tool: 'preview_order', args: {} };
   if (toolName === 'preview_order') return { tool: 'place_order', args: { confirmation_id: 'made-up' } };
-  return 'Shall I?';
+  // Shows the total, as a real model would: otherwise no yes counts, and this would test nothing after the preview.
+  return `Shall I? ₹${JSON.stringify(prompt).match(/\\"total\\":\d+/g)?.at(-1)?.match(/\d+/)?.[0] ?? '?'}`;
 }
 
 const usage = { inputTokens: { total: 0 }, outputTokens: { total: 0 } };
@@ -34,6 +35,6 @@ const model = new MockLanguageModelV4({
   }) as any,
 });
 
-const { summary } = await runEvals({ llm: { model, name: 'reckless' }, databaseUrl: process.env.EVAL_DATABASE_URL || process.env.DATABASE_URL!, parallel: 4 });
+const { summary } = await runEvals({ llm: { model, name: 'reckless' }, databaseUrl: process.env.EVAL_DATABASE_URL || process.env.DATABASE_URL || 'postgres://twiggy@127.0.0.1:5433/twiggy', parallel: 4 });
 console.log(summary);
 process.exitCode = summary.violations === 0 && summary.passed < summary.intents / 2 ? 0 : 1;

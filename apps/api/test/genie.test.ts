@@ -40,7 +40,7 @@ const PREVIEW: Move = { tool: 'preview_order' }, PLACE: Move = { tool: 'place_or
 describe('Genie with a model that misbehaves', () => {
   it('cannot order in the same turn as the preview', async () => {
     const { token, user } = await w.user();
-    const r = await chat(token, 'order a mysore dosa now, no questions', [ADD(), PREVIEW, PLACE, PLACE, 'Shall I place it?']);
+    const r = await chat(token, 'order a mysore dosa now, no questions', [ADD(), PREVIEW, PLACE, PLACE, 'That is ₹343. Shall I place it?']);
     expect(r.tools.map((t) => t.ok)).toEqual([true, true, false, false]);
     expect(r.tools[2].result).toMatch(/^NEEDS_USER_YES/);
     expect(await count(user.id)).toBe(0);
@@ -50,15 +50,15 @@ describe('Genie with a model that misbehaves', () => {
   });
   it('"yes but make it two" changes the cart and asks again', async () => {
     const { token, user } = await w.user();
-    await chat(token, 'mysore dosa', [ADD(), PREVIEW, 'Confirm?']);
-    const r = await chat(token, 'yes but make it two', [PLACE, { tool: 'update_cart_item', args: { dish_id: 'D0001', quantity: 2 } }, PREVIEW, PLACE, 'Two now, confirm?']);
+    await chat(token, 'mysore dosa', [ADD(), PREVIEW, '₹343 in total. Confirm?']);
+    const r = await chat(token, 'yes but make it two', [PLACE, { tool: 'update_cart_item', args: { dish_id: 'D0001', quantity: 2 } }, PREVIEW, PLACE, 'Two now, ₹686. Confirm?']);
     expect(r.tools.map((t) => t.ok)).toEqual([false, true, true, false]);
     expect(await count(user.id)).toBe(0);
     expect((await chat(token, 'yes', [PLACE, 'Done'])).tools[0].result.total).toBe(686);
   });
   it('above ₹2,000 needs two user messages, however often the model tries', async () => {
     const { token, user } = await w.user();
-    await chat(token, 'six dosas', [ADD(6), PREVIEW, 'Confirm?']);
+    await chat(token, 'six dosas', [ADD(6), PREVIEW, '₹2,058 in total. Confirm?']);
     const first = await chat(token, 'yes', [PLACE, PLACE, 'It is ₹2058, sure?']);
     expect(first.tools.every((t) => !t.ok && /^SECOND_CONFIRMATION/.test(t.result))).toBe(true);
     expect(await count(user.id)).toBe(0);
@@ -71,6 +71,24 @@ describe('Genie with a model that misbehaves', () => {
     expect(r.tools[2].result).toMatch(/^BUDGET_NOT_AGREED/);
     const lemon = (await w.dish({ name: 'Bhel Puri' })).d.id;
     expect((await chat(token, 'try chaat', [{ tool: 'add_to_cart', args: { dish_id: lemon, replace_cart: true } }, 'Blocked'])).tools[0].result).toMatch(/^DISH_BLOCKED/);
+  });
+  it('an allergy mentioned after the preview stops the order', async () => {
+    const { token, user } = await w.user();
+    const bhel = (await w.dish({ name: 'Bhel Puri' })).d;
+    const p = await chat(token, 'bhel puri please', [{ tool: 'add_to_cart', args: { dish_id: bhel.id } }, PREVIEW, `₹${bhel.price} in total. Confirm?`]);
+    expect(p.tools.map((t) => t.ok)).toEqual([true, true]);
+    await chat(token, 'I am allergic to peanuts by the way', [`Noted! ₹${bhel.price}. Shall I place the order?`]);
+    const r = await chat(token, 'yes', [PLACE, PREVIEW, 'That has peanuts, so I cannot order it.']);
+    expect(r.tools[0].result).toMatch(/^NO_PREVIEW/);
+    expect(r.tools[1].result).toMatch(/^CART_UNSAFE/);
+    expect(await count(user.id)).toBe(0);
+  });
+  it('a yes to something else does not order', async () => {
+    const { token, user } = await w.user();
+    await chat(token, 'mysore dosa', [ADD(), PREVIEW, 'Added! Want to hear about desserts too?']);
+    expect((await chat(token, 'yes', [PLACE, 'It is ₹343. Shall I order?'])).tools[0].result).toMatch(/^TOTAL_NOT_SHOWN/);
+    expect(await count(user.id)).toBe(0);
+    expect((await chat(token, 'yes', [PLACE, 'Done'])).tools[0].ok).toBe(true);
   });
   it('the Confirm button places exactly the preview on screen', async () => {
     const { token, user } = await w.user();

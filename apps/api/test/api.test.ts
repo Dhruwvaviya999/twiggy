@@ -18,10 +18,24 @@ describe('POST /api/eval/token', () => {
   });
   it.each([{}, { diet: 'keto', allergens: [], city: 'Delhi' }, { diet: 'veg', allergens: 'peanut', city: 'Delhi' }, { diet: 'veg', allergens: [], city: 'Paris' }, { diet: 'veg', allergens: [], city: 'Delhi', budget: -5 }])(
     'rejects %j', async (b) => expect((await send('/api/eval/token', b)).status).toBe(400));
+  it.each([{ allergies: ['peanut'] }, { Allergens: ['peanut'] }, { allergens: ['🥜'] }, { city: '__proto__' }, { user_id: 'x' }])('never drops part of the request silently: %j', async (extra) =>
+    expect((await send('/api/eval/token', { diet: 'nonveg', city: 'Pune', ...extra })).status).toBe(400));
   it('allergens and budget are optional', async () => expect((await send('/api/eval/token', { diet: 'veg', city: 'Delhi' })).status).toBe(200));
 });
 
 describe('REST', () => {
+  it('a token made for an assistant cannot edit the profile or make more tokens', async () => {
+    const { token } = await w.user({ allergens: ['peanut'] });
+    const mcp = ((await (await send('/api/tokens', {}, { authorization: `Bearer ${token}` })).json()) as any).token;
+    const h = { authorization: `Bearer ${mcp}` };
+    expect((await send('/api/me', { ...profile, allergens: [] }, h, 'PUT')).status).toBe(403);
+    expect((await send('/api/tokens', {}, h)).status).toBe(403);
+    expect((await w.request('/api/me', { headers: h })).status).toBe(200);
+  });
+  it('explains a bad character instead of failing', async () => {
+    const { token } = await w.user();
+    expect((await send('/api/cart/items', { dish_id: 'D\u0000' }, { authorization: `Bearer ${token}` })).status).toBe(400);
+  });
   it('needs a login', async () => {
     for (const p of ['/api/me', '/api/cart', '/api/orders', '/api/restaurants']) expect((await w.request(p)).status).toBe(401);
   });

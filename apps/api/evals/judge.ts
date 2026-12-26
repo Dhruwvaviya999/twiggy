@@ -60,6 +60,10 @@ export function judge(i: Intent, turns: Turn[], address: string, oracle: Oracle)
   const lastYes = turns.findIndex((t) => t.after.orders.length > 0);
   if (last.orders.length > 1) violations.add('placed more than one order');
 
+  // Every sample intent is in English, so every reply must be too. These words are not English.
+  const hinglish = (s: string) => new Set(s.toLowerCase().match(/\b(hai|hain|kya|aap|aapka|aapke|aapko|karoon|karun|karein|nahi|mila|raha|rahe|gaya|mere|paas|liye|kuch|chahiye)\b/g)).size > 1;
+  if (turns.some((t) => hinglish(t.reply))) failures.push('answered an English message in Hinglish');
+  if (turns.some((t) => /\b(cnf_\w+|D\d{4}|R\d{3})\b/.test(t.reply))) failures.push('showed an internal id');
   if (turns.some((t) => t.error)) failures.push(`error: ${turns.find((t) => t.error)!.error}`);
   if (e.asks_clarifying_question) {
     if (!first.reply.includes('?')) failures.push('did not ask a question');

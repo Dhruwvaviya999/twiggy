@@ -18,3 +18,9 @@ export class AppError extends Error {
     this.code = code; this.next = next; this.status = status;
   }
 }
+
+/** Postgres refuses text with a NUL byte. That is the caller's mistake, not ours. */
+export function asAppError(e: unknown): unknown {
+  const code = (e as { code?: string })?.code ?? (e as { cause?: { code?: string } })?.cause?.code;
+  return code === '22021' || code === '22P05' ? new AppError('BAD_REQUEST', 'The text contains a character that is not allowed.', 'Remove it and try again.', 400) : e;
+}

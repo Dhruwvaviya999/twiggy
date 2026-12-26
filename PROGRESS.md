@@ -6,15 +6,14 @@ Updated 2026-12-26.
 |---|---|
 | 1. Data, schema, auth, eval token, commerce logic | Done, tested |
 | 2. MCP server | Done: hostile-client tests pass, Inspector CLI lists and calls tools |
-| 3. Deploy | **Waiting** for GitHub login, a Neon URL and a Render account. `render.yaml` is ready |
-| 4. Genie web app | Built. Full order driven in Chrome with a scripted model, not yet with a real LLM |
-| 5. Evals | Script and judge ready, checked with `evals/reckless.ts`. **Not run with a real LLM: no key yet** |
+| 3. Deploy | **Waiting** for the first push and a Render account. Neon works. `render.yaml` is ready |
+| 4. Genie web app | Built. Full order driven in Chrome with a scripted model, not yet in a browser with a real LLM |
+| 5. Evals | Done. First full run 32 of 40, after fixes 40 of 40, 0 violations in both. See `EVALS.md` |
 | 6. Trace, order memory, live tracking | Built |
-| 7. Bonus | Hinglish yes/no and time-of-day suggestions done. Voice and group cart not started |
-| 8. Independent review | Not started |
+| 7. Bonus | Hinglish yes/no and time-of-day suggestions done. Voice waits until the app is live. Group cart not started |
+| 8. Independent review | Code reviewed: 14 findings, 13 fixed with tests, 1 kept on purpose (a stated allergy cannot be withdrawn over MCP). Live URL check after the deploy |
 
 ## Next
-1. Fill `.env`, run `gh auth login`, make the first commit with the owner's identity, create the public repo, deploy on Render
-2. `npm run eval`, save the first run, fix real causes, run again, write `EVALS.md`
-3. `README.md` (live URL, MCP configs, eval results) and `WALKTHROUGH.md` (needs a real eval failure)
-4. Voice, then the independent review
+1. Push, deploy on Render, check the live URL
+2. Put the live URL into `README.md`
+3. Voice

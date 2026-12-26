@@ -7,6 +7,7 @@ import { llmFromEnv } from './genie/llm.ts';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is not set. Copy .env.example to .env and fill it in.');
+if (!/^postgres(ql)?:\/\//.test(url)) throw new Error('DATABASE_URL must be a Postgres URL (postgres://... or postgresql://...). For a local database run: npm run db:local');
 const port = Number(process.env.PORT || 3000);
 
 const { db, pool } = connect(url);

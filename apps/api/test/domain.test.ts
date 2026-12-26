@@ -103,4 +103,38 @@ describe('limits stated in plain text', () => {
   ])('allergens in %j are %j', (t, want) => expect(statedAllergens(t)).toEqual(want));
   it.each([['I am vegetarian', 'veg'], ['light jain lunch', 'jain'], ['chicken biryani', null], ["I'm not vegetarian", null], ['veg manchurian', null]])(
     'diet in %j is %j', (t, want) => expect(statedDiet(t)).toBe(want));
+  // Phrases an independent reviewer found misread, and neighbours that must not change
+  it.each<[string, string]>([
+    ["no peanuts, dairy, or soy", 'dairy,peanut,soy'], ['allergic to dairy, and soy', 'dairy,soy'], ["I can't eat peanuts", 'peanut'], ["I don't eat eggs", 'egg'],
+    ['lactose intolerant', 'dairy'], ['gluten intolerant', 'gluten'], ['I am celiac', 'gluten'], ['peanut-allergic', 'peanut'], ['allergies: peanut, soy', 'peanut,soy'],
+    ['allergic to all nuts', 'peanut,tree_nut'], ['severe nut allergy', 'peanut,tree_nut'], ['nut allergies', 'peanut,tree_nut'], ['eggless cake', 'egg'], ['peanut nahi chahiye', 'peanut'],
+    ['peanut ke bina dosa', 'peanut'], ['no dahi', 'dairy'], ['allergic to dahi', 'dairy'], ['allergic to sesame', 'sesame'], ['allergic to peanuts and sesame', 'peanut,sesame'],
+    ['मुझे मूंगफली से एलर्जी है', 'peanut'], ['I am not allergic to anything', ''], ['no allergies', ''], ['allergic to nothing', ''], ['no onions, paneer tikka please', ''],
+    ['no peanuts, egg fried rice please', 'peanut'], ['egg curry, no peanuts', 'peanut'], ['allergic to soy and hungry', 'soy'], ['I am vegan', 'dairy,egg'],
+    ['mujhe peanut se allergy hai', 'peanut'], ['egg and dairy free lunch', 'dairy,egg'], ['no milk or eggs please', 'dairy,egg'], ['egg fried rice please', ''], ['no, make it two', ''],
+    ['i have a peanut allergy, order chicken biryani', 'peanut'], ['allergic to peanuts, want noodles', 'peanut'], ['i am allergic to shellfish and I want paneer', 'shellfish'],
+    ['no cheese or butter', 'dairy'], ['main peanut nahi khata', 'peanut'], ['paneer, nut free', 'peanut,tree_nut'], ['I want paneer and no egg', 'egg'], ['anda nahi khata', 'egg'],
+    ['do not add cashews', 'tree_nut'], ['peanuts are fine', ''], ["I'm allergic to prawns.", 'shellfish'], ['bina doodh ke', 'dairy'], ['no nuts in it, under 300', 'peanut,tree_nut'],
+    ["don't want any dairy", 'dairy'], ['without onion, garlic or milk', 'dairy'], ['nut-free dessert', 'peanut,tree_nut'], ['Allergic to Peanuts & Soy', 'peanut,soy'],
+    ['no no egg please', 'egg'], ['tree nut allergy', 'tree_nut'], ['dosa no problem', ''],
+  ])('allergens in %j are %j', (t, want) => expect(statedAllergens(t).join()).toBe(want));
+  it.each<[string, number | null]>([
+    ["don't spend more than 300", 300], ['not over 300', 300], ['nothing above 300', 300], ['should not exceed 300', 300], ['I only have ₹300', 300], ['limit is 300', 300],
+    ['300 or below', 300], ['300 maximum', 300], ['300 rupaye tak', 300], ['300 rupaye ke andar', 300], ['300 se zyada nahi', 300], ['300 ke neeche', 300],
+    ['biryani under 200 each, total under 1000', 1000], ['up to 20 idlis', null], ['at most 10 dosas', null], ['arrives within 25', null], ['under 500 calories', null],
+    ['earlier I said under 300, now under 500', 500], ['dosa under 2k', 2000], ['under 1.5k', 1500], ['under three hundred', 300], ['teen sau ke andar', 300],
+    ['I have only 300 rupees with me', 300], ['no, 686 is too much', null], ['544 zyada hai', null], ['dosa under 300, deliver to flat 900', 300], ['under Rs. 1,500 please', 1500],
+    ['budget: 400', 400], ['my budget is 400', 400], ['keep it under 300 rupees', 300], ['order 10 paneer biryanis', null], ['within 30 minutes', null],
+    ['under 300 that arrives in 30 minutes', 300], ['not more than 45 minutes', null], ['under 1,00,000', 100000], ['Rs 40 max', 40], ['only 2 dosas', null], ['budget 500 hai', 500],
+  ])('budget in %j is %j', (t, want) => expect(statedBudget(t)).toBe(want));
+  it.each<[string, string | null]>([
+    ['I am vegan', 'veg'], ['no meat', 'eggetarian'], ["I don't eat meat", 'eggetarian'], ['sirf veg', 'veg'], ['veg only', 'veg'], ['we are veg', 'veg'], ['main veg hun', 'veg'],
+    ['main nonveg nahi khata', 'eggetarian'], ['मैं शाकाहारी हूं', 'veg'], ['chicken biryani, egg is fine too', null], ['my wife is vegetarian but I want butter chicken', null],
+    ['is it jain?', null], ["I'm not vegetarian", null], ['veg manchurian', null], ['I am vegetarian but I want it spicy', 'veg'], ['light jain lunch', 'jain'],
+    ['veg with eggs', 'eggetarian'], ['non veg chahiye', null], ['only non veg', null], ['no meat, eggs are fine', 'eggetarian'], ['jain food, gluten free', 'jain'],
+  ])('diet in %j is %j', (t, want) => expect(statedDiet(t)).toBe(want));
+});
+
+describe('cities', () => {
+  it('does not find object internals', () => expect(parseCity('__proto__') ?? parseCity('constructor')).toBeUndefined());
 });

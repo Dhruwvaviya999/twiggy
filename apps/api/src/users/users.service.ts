@@ -37,8 +37,8 @@ export class UsersService {
     return { token, expiresAt };
   }
 
-  async authenticate(token: string): Promise<{ user: User; expiresAt: Date } | null> {
-    const [row] = await this.ctx.db.select({ user: users, expiresAt: tokens.expiresAt }).from(tokens)
+  async authenticate(token: string): Promise<{ user: User; expiresAt: Date; kind: string } | null> {
+    const [row] = await this.ctx.db.select({ user: users, expiresAt: tokens.expiresAt, kind: tokens.kind }).from(tokens)
       .innerJoin(users, eq(users.id, tokens.userId))
       .where(and(eq(tokens.tokenHash, sha(token)), gt(tokens.expiresAt, this.ctx.clock())));
     return row ?? null;
@@ -66,7 +66,7 @@ export class UsersService {
 
   async createEvalUser(p: { diet: Diet; allergens: string[]; city: City; budget?: number | null }) {
     const [user] = await this.ctx.db.insert(users)
-      .values({ ...profileRow({ ...p, name: 'Eval user', addressLine: `1 Test Street, ${p.city}` }), isEval: true }).returning();
+      .values({ ...profileRow({ ...p, name: 'Eval user', addressLine: '1 Test Street' }), isEval: true }).returning();
     return { user: user!, ...(await this.issueToken(user!.id, 'eval', 'eval')) };
   }
 

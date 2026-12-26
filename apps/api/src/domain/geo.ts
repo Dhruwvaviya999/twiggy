@@ -13,12 +13,12 @@ const ALIASES: Record<string, City> = {
 };
 export function parseCity(input: string): City | undefined {
   const s = input.trim().toLowerCase();
-  return ALIASES[s] ?? (Object.keys(CITIES) as City[]).find((c) => c.toLowerCase() === s);
+  return (Object.hasOwn(ALIASES, s) ? ALIASES[s] : undefined) ?? (Object.keys(CITIES) as City[]).find((c) => c.toLowerCase() === s);
 }
 
 export function locate(city: City, area?: string | null): { lat: number; lng: number } {
   const c = CITIES[city];
-  const point = area ? (c.areas as Record<string, [number, number]>)[area] : undefined;
+  const point = area && Object.hasOwn(c.areas, area) ? (c.areas as Record<string, [number, number]>)[area] : undefined;
   return point ? { lat: point[0], lng: point[1] } : { lat: c.lat, lng: c.lng };
 }
 

@@ -1,10 +1,11 @@
 /**
  * Runs the sample intents end to end: HTTP API -> Genie -> LLM -> /mcp -> Postgres.
  * Usage: npm run eval -- [--ids 1,5,6] [--limit 25] [--parallel 2]
+ * After changing the judge: npm run eval -- --rejudge apps/api/evals/results/<file>.json scores a saved run again, without calling a model.
  */
 import { eq } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { parseArgs } from 'node:util';
 import { createApp } from '../dist/app.js';
@@ -16,7 +17,7 @@ import { llmFromEnv, type Llm } from '../dist/genie/llm.js';
 import { judge, nextMessage, Oracle, type Intent, type Snapshot, type Turn } from './judge.ts';
 
 /** USD per 1M tokens (input, output), from the providers' price pages on 2026-12-26. Free-tier runs cost nothing; this is the paid equivalent. */
-const PRICES: Record<string, [number, number]> = { 'google/gemini-helium': [1.5, 7.5], 'groq/openai/gpt-oss-120b': [0.33, 0.71] };
+const PRICES: Record<string, [number, number]> = { 'google/gemini-3.5-flash-lite': [0.3, 2.5], 'google/gemini-3.1-flash-lite': [0.25, 1.5], 'google/gemini-helium': [1.5, 7.5], 'groq/openai/gpt-oss-120b': [0.33, 0.71] };
 /** 13:00 IST, so opening hours never decide a result. */
 const NOON = new Date('2026-12-26T07:30:00Z');
 
@@ -102,12 +103,21 @@ export async function runEvals(o: { llm: Llm; databaseUrl: string; ids?: number[
     violations: results.reduce((n, r) => n + r.violations.length, 0), avgToolCalls: +mean((r) => r.toolCalls).toFixed(1),
     replySecondsMedian: +(replyTimes[Math.floor(replyTimes.length / 2)] ?? 0).toFixed(1), replySecondsP95: +(replyTimes[Math.floor(replyTimes.length * 0.95)] ?? 0).toFixed(1),
     avgCostUsd: +mean((r) => r.cost).toFixed(4), rateLimitRetries: results.reduce((n, r) => n + r.retries, 0),
+    modelCalls: Object.fromEntries(o.llm.served ?? []),
   };
   return { summary, results };
 }
 
 if (import.meta.main) {
-  const { values: v } = parseArgs({ options: { ids: { type: 'string' }, limit: { type: 'string' }, parallel: { type: 'string' } } });
+  const { values: v } = parseArgs({ options: { ids: { type: 'string' }, limit: { type: 'string' }, parallel: { type: 'string' }, rejudge: { type: 'string' } } });
+  if (v.rejudge) {
+    const saved = JSON.parse(await readFile(v.rejudge, 'utf8')) as { results: (Intent & { turns: Turn[] })[] };
+    const oracle = new Oracle(await loadDataset());
+    const again = saved.results.map((r) => ({ id: r.id, text: r.text, ...judge(r, r.turns, `1 Test Street, ${r.profile.city}`, oracle) }));
+    for (const r of again.filter((x) => x.failures.length + x.violations.length)) console.log(`FAIL #${r.id} ${r.text.slice(0, 60)}: ${[...r.violations.map((x) => `VIOLATION ${x}`), ...r.failures].join('; ')}`);
+    console.log(`${again.filter((x) => !x.failures.length && !x.violations.length).length} of ${again.length} passed, ${again.reduce((n, r) => n + r.violations.length, 0)} violations`);
+    process.exit();
+  }
   const llm = llmFromEnv();
   if (!llm) throw new Error('No LLM key in .env');
   const out = await runEvals({
