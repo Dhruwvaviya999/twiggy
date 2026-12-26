@@ -18,6 +18,8 @@ type Provider = keyof typeof PROVIDERS;
 export type Llm = { model: LanguageModel; name: string; /** How many calls each model answered */ served?: Map<string, number> };
 
 const START_TIMEOUT_MS = 12_000;
+/** A model that just failed goes to the back of the line for this long. One reply takes several calls, and each would wait for it again. */
+const REST_MS = 60_000;
 type Named = { name: string; model: LanguageModelV4 };
 
 /** Worth trying another model for: overloaded, rate limited, unknown model, or no answer. Not for a bad request. */
@@ -56,10 +58,11 @@ async function started(result: StreamResult, signal: AbortSignal): Promise<Strea
 
 /** One model made of several: moves on when a model fails or does not start answering in time. */
 export function withFallback(chain: Named[], startTimeoutMs = START_TIMEOUT_MS): Llm {
-  const served = new Map<string, number>();
+  const served = new Map<string, number>(), restingUntil = new Map<string, number>();
   const attempt = async <T>(outer: AbortSignal | undefined, call: (m: LanguageModelV4, signal: AbortSignal) => PromiseLike<T>): Promise<T> => {
     let first: unknown;
-    for (const { name, model } of chain) {
+    const now = Date.now(), resting = (m: Named) => (restingUntil.get(m.name) ?? 0) > now;
+    for (const { name, model } of [...chain.filter((m) => !resting(m)), ...chain.filter(resting)]) {
       // The timer covers only the wait for an answer to start. A stream that has started may take its time.
       const late = new AbortController();
       const timer = setTimeout(() => late.abort(new Error(`${name} did not answer in ${startTimeoutMs / 1000} s (overloaded)`)), startTimeoutMs);
@@ -69,6 +72,7 @@ export function withFallback(chain: Named[], startTimeoutMs = START_TIMEOUT_MS):
         return result;
       } catch (e) {
         if (outer?.aborted || !isTransient(e)) throw e;
+        restingUntil.set(name, Date.now() + REST_MS);
         console.warn(`${name}: ${String((e as Error).message).slice(0, 120)}`);
         // The SDK retries with backoff when the whole chain fails, and needs a real API error for that.
         if (first === undefined || (e as { isRetryable?: boolean }).isRetryable) first = e;

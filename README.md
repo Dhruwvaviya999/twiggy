@@ -8,14 +8,14 @@ Food ordering that an AI assistant can use safely. Three ways in, one set of rul
 
 Diet, allergies, stated budgets, opening hours and confirmations are enforced in the services, so no prompt or client can skip them. [ARCHITECTURE.md](ARCHITECTURE.md) explains how, [WALKTHROUGH.md](WALKTHROUGH.md) says it in plain English, and [EVALS.md](EVALS.md) has the eval runs, failures included.
 
-**Live app:** LIVE_URL
+**Live app:** https://twiggy-lake.vercel.app
 
 ## Get a test token
 
 No sign-up needed. This makes a throwaway user with the profile you give:
 
 ```bash
-curl -X POST LIVE_URL/api/eval/token \
+curl -X POST https://twiggy-lake.vercel.app/api/eval/token \
   -H 'content-type: application/json' \
   -d '{"diet":"veg","allergens":["peanuts"],"city":"Bengaluru","budget":500}'
 ```
@@ -29,11 +29,11 @@ Replace `YOUR_TOKEN` in each.
 **MCP Inspector**
 
 ```bash
-npx @modelcontextprotocol/inspector --cli LIVE_URL/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://twiggy-lake.vercel.app/mcp --transport http \
   --header "Authorization: Bearer YOUR_TOKEN" --method tools/list
 ```
 
-For the Inspector's web page, run it without arguments, choose Streamable HTTP, enter `LIVE_URL/mcp` and add the same `Authorization` header.
+For the Inspector's web page, run it without arguments, choose Streamable HTTP, enter `https://twiggy-lake.vercel.app/mcp` and add the same `Authorization` header.
 
 **Cursor**, in `~/.cursor/mcp.json`
 
@@ -41,7 +41,7 @@ For the Inspector's web page, run it without arguments, choose Streamable HTTP, 
 {
   "mcpServers": {
     "twiggy": {
-      "url": "LIVE_URL/mcp",
+      "url": "https://twiggy-lake.vercel.app/mcp",
       "headers": { "Authorization": "Bearer YOUR_TOKEN" }
     }
   }
@@ -55,7 +55,7 @@ For the Inspector's web page, run it without arguments, choose Streamable HTTP, 
   "mcpServers": {
     "twiggy": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "LIVE_URL/mcp", "--header", "Authorization:${AUTH}"],
+      "args": ["-y", "mcp-remote", "https://twiggy-lake.vercel.app/mcp", "--header", "Authorization:${AUTH}"],
       "env": { "AUTH": "Bearer YOUR_TOKEN" }
     }
   }

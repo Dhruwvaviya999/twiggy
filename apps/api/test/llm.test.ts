@@ -22,6 +22,11 @@ describe('model fallback', () => {
       expect(await streamText({ model, prompt: 'hi', maxRetries: 0 }).text).toBe('backup');
     }
   });
+  it('does not ask a model that just failed again on the next call', async () => {
+    const bad = fails(429), { model } = withFallback([{ name: 'bad', model: bad }, { name: 'good', model: says('backup') }], 50);
+    for (let i = 0; i < 3; i++) expect((await generateText({ model, prompt: 'hi', maxRetries: 0 })).text).toBe('backup');
+    expect(bad.doGenerateCalls).toHaveLength(1);
+  });
   it('uses the first model when it works', async () => expect(await ask(says('first'), says('backup'))).toBe('first'));
   it('does not hide a bad request, and reports when all fail', async () => {
     await expect(ask(fails(400), says('backup'))).rejects.toThrow('HTTP 400');

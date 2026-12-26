@@ -87,7 +87,7 @@ A confirmation id is random and stored with the user, the total, and a hash of d
 
 ## The LLM is replaceable
 
-`genie/llm.ts` turns several models into one. If a model is overloaded, rate limited, missing or silent for 12 seconds before its first word, the same call goes to the next: three Gemini models, then any other provider that has a key. A bad request does not move on, because it would fail everywhere. Safety does not depend on which model answers.
+`genie/llm.ts` turns several models into one. If a model is overloaded, rate limited, missing or silent for 12 seconds before its first word, the same call goes to the next: three Gemini models, then any other provider that has a key. A model that just failed is tried last for the next minute. A bad request does not move on, because it would fail everywhere. Safety does not depend on which model answers.
 
 Search keeps a city's catalogue in memory for 60 seconds. Menu, add, preview and place always read the live rows, so a stale search result cannot turn into a wrong order.
 
