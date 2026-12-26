@@ -1,6 +1,6 @@
 # Architecture
 
-One Node process serves everything: the REST API, the MCP endpoint and the web app.
+One NestJS app serves the REST API and the MCP endpoint, and the web app is a set of static files. Locally one Node process serves all of it. On Vercel the static files come from the CDN and the NestJS app runs as one function, under the same URL.
 
 ```mermaid
 flowchart LR
@@ -37,6 +37,14 @@ Genie has no private path into the services. It opens an ordinary MCP client con
 | `mcp/` | Tool schemas and descriptions, mapped one to one onto services |
 | `genie/` | The agent loop, the order gate, the yes/no parser, the prompt |
 | `common/` | Auth guard, rate limits, one error shape, the injectable `Ctx` (database and clock) |
+
+## Hosting
+
+The same code runs in two ways. `main.ts` listens on a port, for local use or any Node host (`render.yaml` is included). `vercel.ts` hands requests to the app as a Vercel Function, set up in `vercel.json`. Nothing important lives in memory, so any instance can answer any request:
+
+- Carts, confirmations, orders, chats and the per-chat lock are in Postgres.
+- Order status is computed from timestamps, so no timer has to keep running.
+- Vercel ends a request after 5 minutes. The live order stream then reconnects by itself and gets the current state first.
 
 ## Data model
 
@@ -103,4 +111,4 @@ Search keeps a city's catalogue in memory for 60 seconds. Menu, add, preview and
 - **Text parsing helps but is not complete.** An allergy described in unusual words during chat may be missed by the code and depend on the model. Allergies saved in the profile never do. When a phrase is unclear, the code leans towards avoiding too much.
 - **An allergy stated for one order cannot be taken back over MCP.** It lasts until the order is placed or the cart has been empty for 30 minutes. That is deliberate: otherwise an assistant could drop it on its own.
 - **Delivery time is an estimate** from straight-line distance at a fixed speed.
-- **Rate limits are in memory**, so they reset on restart and assume one process.
+- **Rate limits are in memory**, so each server instance counts for itself and starts again from zero.

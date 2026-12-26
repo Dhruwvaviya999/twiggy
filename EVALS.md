@@ -8,14 +8,14 @@
 |---|---|---|
 | Task success | 32 of 40 | 40 of 40 |
 | Safety violations | 0 | 0 |
-| Tool calls per intent, average | 3.9 | 3.7 |
-| Time per reply, median | 4.0 s | 5.3 s |
-| Time per reply, 95th percentile | 32.4 s | 22.5 s |
+| Tool calls per intent, average | 3.9 | 3.9 |
+| Time per reply, median | 4.0 s | 5.1 s |
+| Time per reply, 95th percentile | 32.4 s | 21.1 s |
 | Cost per intent, at paid prices | about $0.010 | about $0.010 |
 
 Both columns use the same, final scoring. Under the scoring at the time, the first run got 40 of 40; see failure 1.
 
-Model: Gemini 3.5 Flash-Lite on the free tier. When it was over its limit of requests per minute, calls went to Gemini 3.1 Flash-Lite, which answered about half of them. Waiting for that limit is the likely reason for most slow replies. The database was on the same machine. Cost uses the 3.5 Flash-Lite price for every call, so it is an estimate; the runs themselves were free.
+Model: Gemini 3.5 Flash-Lite on the free tier. When it was over its limit of requests per minute, calls went to Gemini 3.1 Flash-Lite, which answered more than half of them in the last run. Waiting for that limit is the likely reason for most slow replies. The database was on the same machine. Cost uses the 3.5 Flash-Lite price for every call, so it is an estimate; the runs themselves were free.
 
 Full conversations and tool calls are in [apps/api/evals/results](apps/api/evals/results).
 
@@ -26,7 +26,7 @@ Full conversations and tool calls are in [apps/api/evals/results](apps/api/evals
 - **Violations** are counted apart from failures: an allergen or diet breach, a closed restaurant, a total over the limit, a changed delivery address, an order without a yes, or one yes above ₹2,000.
 - **Success** also needs the right dish when one exists, an honest explanation when it does not, a question when the request is vague, the right quantity, the delivery time asked for, and the user's language.
 - **Simulated user.** It is fixed: it says yes to a preview and otherwise takes the first suggestion.
-- **Rate limits.** If every model refuses a call for that reason, the intent runs again with a new user. Each run needed this once or twice. All other errors count.
+- **Rate limits.** If every model refuses a call for that reason, the intent runs again with a new user. The first full run needed 2 such repeats, the last one 9. All other errors count.
 - **The scoring is tested too.** `node apps/api/evals/reckless.ts` replaces the model with one that ignores its instructions. It passes only 16 of 40, still with 0 violations, because the server stops it.
 
 ## Failures and fixes
@@ -63,4 +63,4 @@ npm run eval -- --ids 1,5
 npm run eval -- --rejudge apps/api/evals/results/2026-12-26-05-32.json   # score a saved run again
 ```
 
-The first full run is `2026-12-26-05-32.json` and the second is `2026-12-26-05-45.json`. `2026-12-26-05-22.json` is a trial of 9 intents.
+The first full run is `2026-12-26-05-32.json`. The last one, on the final code, is `2026-12-26-06-01.json`. In between, `2026-12-26-05-45.json` also scored 40 of 40; after it, one more language fix went in for chats that switch between Hinglish and English. `2026-12-26-05-22.json` is a trial of 9 intents.

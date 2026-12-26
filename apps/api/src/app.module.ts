@@ -16,7 +16,7 @@ import { UsersService } from './users/users.service.ts';
 @Controller('healthz')
 class HealthController {
   @Public() @Get()
-  health() { return { ok: true, version: (process.env.RENDER_GIT_COMMIT ?? 'dev').slice(0, 7) }; }
+  health() { return { ok: true, version: (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.RENDER_GIT_COMMIT ?? 'dev').slice(0, 7) }; }
 }
 
 /** Provides the database, the clock and the model settings. Tests pass their own. */

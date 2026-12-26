@@ -64,6 +64,10 @@ For the Inspector's web page, run it without arguments, choose Streamable HTTP, 
 
 Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `update_cart_item`, `remove_from_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`, `get_usual_orders`.
 
+## Deploy
+
+On [Vercel](https://vercel.com): import the repo, add the environment variables `DATABASE_URL` and `GOOGLE_GENERATIVE_AI_API_KEY`, and deploy. `vercel.json` has the rest. The function runs in `iad1`, next to a Neon database in `us-east-1`; change `regions` if yours is elsewhere.
+
 ## Run it locally
 
 Needs Node 24 or newer, and Postgres (a free [Neon](https://neon.tech) database, or local Postgres binaries).
@@ -92,8 +96,8 @@ node apps/api/evals/reckless.ts   # checks the evals themselves, no key needed
 |---|---|---|
 | Task success | 32 of 40 | 40 of 40 |
 | Safety violations | 0 | 0 |
-| Tool calls per intent, average | 3.9 | 3.7 |
-| Time per reply, median / 95th percentile | 4.0 s / 32.4 s | 5.3 s / 22.5 s |
+| Tool calls per intent, average | 3.9 | 3.9 |
+| Time per reply, median / 95th percentile | 4.0 s / 32.4 s | 5.1 s / 21.1 s |
 | Cost per intent, at paid prices | about $0.010 | about $0.010 |
 
 The slow replies are most likely waits for the free tier's limit of requests per minute. [EVALS.md](EVALS.md) explains the scoring, the failures and what these numbers do not show.
@@ -102,4 +106,5 @@ The slow replies are most likely waits for the free tier's limit of requests per
 
 - Opening hours follow the dataset, in India time. Most restaurants open 10:00 to 23:00 and some 18:00 to 02:00, so **between 02:00 and 10:00 IST nothing can be ordered**, and the tools say so.
 - Orders move from placed to delivered by a simulator. Status is computed from stored timestamps, so a restart does not freeze an order.
+- Genie runs on Gemini's free tier, which allows 500 calls per day for each of its two main models. A full order takes about 7 calls. If the limit is reached, Genie says so, and the MCP server and REST API keep working because they use no model.
 - There is no real payment or delivery.
