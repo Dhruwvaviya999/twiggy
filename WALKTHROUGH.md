@@ -10,16 +10,16 @@ You type "something spicy under 300, no peanuts".
 2. The model calls `search_restaurants` on our MCP server, using your token. The server looks up your diet, allergies and city from that token. It returns only dishes that are safe, open now and deliverable.
 3. The model picks one and calls `add_to_cart`, then `preview_order`. The code adds your two limits to both calls, whether or not the model remembered them.
 4. The server checks everything and returns a preview with a confirmation id. Genie shows you the dish, total and delivery time, and asks.
-5. You say "yes". Code, not the model, decides whether that message really is a yes to this order. If it is, `place_order` runs.
+5. You say "yes" or press Confirm. Code, not the model, decides whether that message really is a yes to this order. If it is, `place_order` runs.
 6. The server checks everything again, uses up the confirmation id and creates the order. The status then moves by itself, from stored times.
 
-Genie has no special access. It uses the same `/mcp` address and the same kind of token as Cursor or Claude Desktop.
+Genie has no special access. It uses the same `/mcp` address as Cursor or Claude Desktop, and sends a token that says who you are, just as they do.
 
 ## Why the confirmation id lives in code
 
 A prompt can say "always ask before ordering". A model usually obeys, but a long chat, a clever message or text hidden in a restaurant description can talk it out of that. A rule in a prompt is a request. A rule in code is a wall.
 
-So `preview_order` creates a random id and the server stores it with your user, the exact dishes, quantities, prices and address. `place_order` works only with that id. This gives us:
+So `preview_order` creates a random id and the server stores it with your user, the total and a fingerprint (a hash) of the exact dishes, quantities, prices and address. `place_order` works only with that id. This gives us:
 
 - **What you saw is what you get.** If the cart, a price or the address changes, the id stops working.
 - **No double orders.** The id works once. Eight clicks at the same moment make one order.
@@ -60,7 +60,7 @@ The lesson: a perfect score can mean that the test is too easy.
 
 A separate reviewer attacked the code. It ordered Bhel Puri, waited for the preview, and only then said "I am allergic to peanuts by the way". Genie said "Noted", the user said yes, and the dish with peanuts was ordered. The code had saved the allergy, but the old preview was still valid.
 
-Now any new limit cancels the preview, so the order has to be checked again with that limit. The same review found more cases, listed in [EVALS.md](EVALS.md). Each has a test.
+Now any new limit cancels the preview, so the order has to be checked again with that limit. The same review found more cases. A second review, on the live site, found that Genie could take "ok thanks" for a yes, and read "main vegetarian nahi hoon" (I am not vegetarian) as vegetarian. Both are fixed. The main cases are listed in [EVALS.md](EVALS.md), and each has a test.
 
 ## Questions you may get
 
@@ -72,6 +72,10 @@ Now any new limit cancels the preview, so the order has to be checked again with
 
 **Why Postgres?** Orders need transactions and row locks: use the id, create the order and empty the cart, all or nothing.
 
-**What if the AI model is down?** The call moves to the next model. The safety rules do not depend on which one answers.
+**What if the restaurant is closed?** Outside its opening hours you can still fill a cart, and a note says when it opens. Preview and order are refused until then. A restaurant the dataset marks as closed (`is_open: false`) is refused at once.
 
-**What would you improve next?** Rate limits are kept in memory, so they assume one server. And spotting an allergy in free text will never cover every phrase, which is why the profile is the safer place for it.
+**Can a misheard word place an order?** With a preview open, speech only fills the message box. You read it and press Send.
+
+**What if the AI model is down?** The call moves to the next model. The safety rules do not depend on which one answers. If all of them fail, only the Genie chat stops: the MCP server does not use a model.
+
+**What would you improve next?** Rate limits are kept in memory, so on Vercel each server instance counts for itself. A shared counter would be exact. And spotting an allergy in free text will never cover every phrase, which is why the profile is the safer place for it.
