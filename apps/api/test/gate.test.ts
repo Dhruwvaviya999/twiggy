@@ -4,12 +4,12 @@ import { replyLanguage } from '../src/genie/prompt.ts';
 import { afterTool, beforeTool, beginTurn, newGate } from '../src/genie/gate.ts';
 
 describe('consent', () => {
-  it.each(['yes', 'Yes!', 'yes please', 'ok', 'Okay, go ahead', 'sure, place the order', 'confirm', 'yes confirm it', 'haan', 'haan ji', 'haan kar do', 'theek hai', 'ha bhai order kar do', 'go ahead', '👍', '👍🏽', 'yes, 686', 'yes ₹686 is fine', 'हाँ', 'done', 'yes 686 is the total amount', 'I confirm the amount of ₹686', 'haan bhej do', 'do it', 'yes please do', 'yes that is fine', 'all good, go ahead'])(
+  it.each(['yes', 'Yes!', 'yes please', 'ok', 'Okay, go ahead', 'sure, place the order', 'confirm', 'yes confirm it', 'haan', 'haan ji', 'haan kar do', 'theek hai', 'ha bhai order kar do', 'go ahead', '👍', '👍🏽', 'yes, 686', 'yes ₹686 is fine', 'हाँ', 'done', 'yes 686 is the total amount', 'I confirm the amount of ₹686', 'haan bhej do', 'हाँ ऑर्डर कर दो', 'do it', 'yes please do', 'yes that is fine', 'all good, go ahead'])(
     '%j is a yes', (t) => expect(classifyConsent(t, 686)).toBe('yes'));
   it.each(['no', 'nahi', 'nahi yaar', 'mat karo', 'cancel it', "don't place it", 'yes, do not order', 'wait', 'haan nahi', 'ruko', 'not yet'])(
     '%j is a no', (t) => expect(classifyConsent(t, 686)).toBe('no'));
   it.each(['yes but make it two', 'yes, and add a lassi', 'yes?', 'is it spicy?', 'ok what about dessert', 'make it two', 'yes 999', 'yes if it arrives by 8', 'two', '', 'please', 'the order', 'haan lekin do kar do plates', 'yes remove the dosa',
-    'haan do kar do', 'do kar do', 'haan do', 'do order kar do', 'ab do kar do bhai', 'is that amount correct', 'is my order confirmed', 'is it ok', 'do i confirm now',
+    'haan do kar do', 'हाँ दो कर दो', 'do kar do', 'haan do', 'do order kar do', 'ab do kar do bhai', 'is that amount correct', 'is my order confirmed', 'is it ok', 'do i confirm now',
     'please confirm the amount', 'confirm the total amount for me please', 'i am done', 'done for now', 'ok that is all for now thanks'])(
     '%j is neither', (t) => expect(classifyConsent(t, 686)).toBe('other'));
 });

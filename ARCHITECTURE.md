@@ -100,6 +100,7 @@ Search keeps a city's catalogue in memory for 60 seconds. Menu, add, preview and
 | A limit mentioned after the preview | Any new allergy, diet or budget drops the preview, so the order needs a new one that is checked against it |
 | Model raises the budget by itself | The gate rejects it unless the user wrote that number, or accepted the total shown to them. A yes to ₹544 does not cover ₹600 |
 | Ordering without a yes | `genie/gate.ts`: the preview must be from an earlier turn, and the latest message must be an explicit yes to a reply that showed the total. A yes to "want dessert too?" does not count. The yes parser is an allow-list, so "yes but make it two" does not pass |
+| A misheard word placing an order | With a preview open, speech only fills the message box, and the user presses Send. What is sent goes through the same yes check as typing |
 | Injection in restaurant data | Descriptions never leave the database. Names must match a short, strict pattern at seed time |
 | Closed restaurant | Checked at add, preview and place, in Asia/Kolkata time, with an injectable clock |
 | Frozen orders after a restart | Status is computed from stored timestamps, so nothing needs to be running |

@@ -6,7 +6,7 @@ const YES = new Set(('yes y yeah yep yup yess sure ok okay okey k confirm confir
 const ALONE = /^(done|correct)$/;
 /** Words that may surround a yes without changing its meaning. Anything else makes the message "other". */
 const FILLER = new Set(('please pls plz thanks thank you go ahead and place order it the this my confirm now looks look good great perfect fine alright right '
-  + 'kar karo kardo krdo kr de dijiye dijiyega dena hai h bhai yaar book mangwa mangao lagao bhej bhejo lo ab है कर दो करो दीजिए ऑर्डर').split(' '));
+  + 'kar karo kardo krdo kr de dijiye dijiyega dena hai h bhai yaar book mangwa mangao lagao bhej bhejo lo ab है करो दीजिए ऑर्डर').split(' '));
 const NO = /(?:^|\s)(no|nope|nah|not|don'?t|dont|never|stop|wait|cancel|hold|nahi|nahin|nai|mat|ruko|ruk|rehne|band|नहीं|मत|रुको)(?=\s|$)/u;
 /** Allowed only next to the exact total: "yes, 686 is the total amount". */
 const ABOUT_TOTAL = new Set('is of amount total rs inr rupees for with to that'.split(' '));
@@ -23,7 +23,7 @@ export function classifyConsent(text: string, previewTotal?: number): Consent {
   if (raw.includes('?') || !plain) return 'other';
   if (ALONE.test(plain)) return 'yes';
   // "do" is "give" in "kar do" but "two" in "do kar do", so only the fixed phrases are read as a yes.
-  const phrase = plain
+  const phrase = plain.replace(/(कर|दे|भेज|मंगा) दो(?=\s|$)/gu, 'करो')
     .replace(/\b(kar|kr|de|bhej|mangwa|manga|laga) do\b/g, 'kardo').replace(/\bdo it\b/g, 'kardo').replace(/\bplease do$/, 'kardo')
     .replace(/^i confirm\b/, 'yes confirm').replace(/\b(that|it|this)(?: is|'s) (fine|good|ok|okay|perfect|great|right)\b/g, '$2').replace(/\ball (right|good)\b/g, '$1');
   const words = phrase.split(' ');

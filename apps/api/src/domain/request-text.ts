@@ -119,7 +119,13 @@ const UNITS: Record<string, number> = {
   ek: 1, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, che: 6, saat: 7, aath: 8, nau: 9, das: 10, dedh: 1.5, dhai: 2.5, dhaai: 2.5,
 };
 /** "2k", "1,500", "three hundred" and "teen sau" become plain digits. */
-const digits = (text: string) => text.toLowerCase().replace(/’/g, "'").replace(/(\d),(?=\d{2,3}\b)/g, '$1')
+const HINDI: [RegExp, string][] = [
+  [/रुपये|रुपए|रुपया|रूपये|रु\.?/g, ' rupees '], [/के (?:अंदर|अन्दर|भीतर)/g, ' ke andar '], [/के नीचे|से नीचे/g, ' ke neeche '], [/से कम/g, ' se kam '],
+  [/से (?:ज्यादा|ज़्यादा) (?:नहीं|मत)/g, ' se zyada nahi '], [/तक(?=\s|$)/g, ' tak '], [/बजट/g, ' budget '], [/सौ(?=\s|$)/g, 'sau'], [/हज़ार|हजार/g, 'hazaar'],
+  [/एक (?=sau|hazaar)/g, 'ek '], [/दो (?=sau|hazaar)/g, 'do '], [/तीन (?=sau|hazaar)/g, 'teen '], [/चार (?=sau|hazaar)/g, 'char '], [/(?:पांच|पाँच) (?=sau|hazaar)/g, 'paanch '],
+];
+const fromHindi = (text: string) => HINDI.reduce((t, [re, to]) => t.replace(re, to), text.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x966))).replace(/\s+/g, ' ');
+const digits = (text: string) => (/[\u0900-\u097F]/.test(text) ? fromHindi(text) : text).toLowerCase().replace(/’/g, "'").replace(/(\d),(?=\d{2,3}\b)/g, '$1')
   .replace(/\b(\d+(?:\.\d+)?)\s*k\b/g, (_, n: string) => String(Math.round(Number(n) * 1000)))
   .replace(new RegExp(String.raw`\b(${Object.keys(UNITS).join('|')})\s+(hundred|sau|thousand|hazaar|hazar)\b`, 'g'),
     (_, n: string, unit: string) => String(UNITS[n]! * (/^(hundred|sau)$/.test(unit) ? 100 : 1000)));
@@ -158,7 +164,7 @@ export const acceptedAmount = (text: string): number | null => {
 };
 
 /** Whether the text says anything that could be a limit in money. Used to tell a missed budget from an invented one. */
-export const hintsAtMoney = (text: string) => /\d{2}|\b(budget|limit|hundred|thousand|sau|hazaar|hazar|rupees|rupaye)\b/i.test(text);
+export const hintsAtMoney = (text: string) => /\d{2}|\b(budget|limit|hundred|thousand|sau|hazaar|hazar|rupees|rupaye)\b/i.test(digits(text));
 
 // ---- Diet ----
 

@@ -135,6 +135,11 @@ describe('limits stated in plain text', () => {
   ])('diet in %j is %j', (t, want) => expect(statedDiet(t)).toBe(want));
 });
 
+describe('Hindi, as speech recognition writes it', () => {
+  it.each([['मसाला डोसा 300 रुपये के अंदर', 300], ['तीन सौ से कम में कुछ', 300], ['५०० रुपये तक', 500], ['दो डोसा', null]])('budget in %j is %j', (t, want) => expect(statedBudget(t)).toBe(want));
+  it.each([['मुझे दूध से एलर्जी है', 'dairy'], ['मूंगफली नहीं चाहिए', 'peanut'], ['बिना अंडे के', 'egg']])('allergens in %j are %j', (t, want) => expect(statedAllergens(t).join()).toBe(want));
+});
+
 describe('cities', () => {
   it('does not find object internals', () => expect(parseCity('__proto__') ?? parseCity('constructor')).toBeUndefined());
 });
